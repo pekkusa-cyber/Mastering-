@@ -76,7 +76,7 @@ function bind() {
   root.querySelectorAll('[data-view]').forEach((b) => {
     b.onclick = () => {
       if (b.dataset.view === ui.view) return;
-      ui.view = b.dataset.view; ui.msg = '';
+      ui.view = b.dataset.view; ui.msg = ''; ui.panelBig = false;
       if (ui.view !== 'fil') stopFilePlayback();
       setMonitor((ui.view === 'analys' || wantsSpectrum()) && !document.hidden);
       if (ui.view === 'mer') refreshPerms().then(render);
@@ -94,8 +94,42 @@ function bind() {
     } catch (e) { ui.updateMsg = e.message; }
     render();
   };
+  panelExpand();
   if (!LiveDsp && ui.view !== 'fil') return;
   ({ live: bindLive, analys: bindAnalys, fil: bindFil, mer: bindMer })[ui.view](root);
+}
+
+/**
+ * Panelen kan tillfälligt ta grafens plats när reglagen inte ryms: knappen på panelens överkant syns bara då
+ * (eller när panelen redan är expanderad). Läget gäller tills man trycker igen eller byter vy.
+ */
+let expandObs = null;
+function panelExpand() {
+  expandObs?.disconnect(); expandObs = null;
+  const sp = root.querySelector('.split'), pan = sp?.querySelector('#spanel');
+  if (!sp || !pan) return;
+  sp.classList.toggle('xpand', !!ui.panelBig);
+  sp.insertAdjacentHTML('beforeend', '<button type="button" class="sexp" id="sexp" hidden></button>');
+  const btn = sp.querySelector('#sexp');
+  btn.onclick = () => { ui.panelBig = !ui.panelBig; render(); };
+  let raf = 0;
+  const update = () => {
+    raf = 0;
+    if (!btn.isConnected || !pan.isConnected) return;
+    const over = pan.scrollHeight > pan.clientHeight + 4;
+    btn.hidden = !(ui.panelBig || over);
+    btn.textContent = ui.panelBig ? '⌄ Visa grafen' : '⌃ Visa allt';
+    btn.setAttribute('aria-label', ui.panelBig ? 'Visa grafen igen' : 'Visa hela panelen');
+    btn.setAttribute('aria-pressed', String(!!ui.panelBig));
+    btn.style.top = `${pan.offsetTop - 11}px`;
+  };
+  const later = () => { if (!raf) raf = requestAnimationFrame(update); };
+  update();
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(later) : null;
+  ro?.observe(pan); ro?.observe(sp);
+  const mo = new MutationObserver(later);
+  mo.observe(pan, { childList: true, subtree: true });
+  expandObs = { disconnect: () => { ro?.disconnect(); mo.disconnect(); } };
 }
 
 /** Ritar om en del utan att röra resten (reglage som dras, spelaren). */

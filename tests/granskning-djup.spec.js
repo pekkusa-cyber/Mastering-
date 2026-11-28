@@ -83,6 +83,15 @@ for (const [w, h] of [[320, 640], [360, 740], [412, 915]]) test(`djupgranskning 
     await page.locator(`[data-block="${b}"]`).click(); await page.waitForTimeout(100);
     await auditTabs(page, `${w} live/${b}`, all);
   }
+  // Expanderad panel (⌃ Visa allt) – grafen dold, panelen över hela höjden
+  for (const b of ['comp', 'eq1']) {
+    await page.locator(`[data-block="${b}"]`).click(); await page.waitForTimeout(80);
+    if (await page.locator('#sexp').isVisible()) {
+      await page.locator('#sexp').click(); await page.waitForTimeout(100);
+      await auditTabs(page, `${w} live/${b} expanderad`, all);
+      await page.locator('#sexp').click(); await page.waitForTimeout(80);
+    }
+  }
   await auditSheet(page, () => page.getByRole('button', { name: 'Preset', exact: true }).click(), `${w} live/presetlista`, all);
   await auditSheet(page, () => page.getByRole('button', { name: 'Hantera presets' }).click(), `${w} live/hantera`, all);
   await auditSheet(page, () => page.getByRole('button', { name: 'Inställningar' }).click(), `${w} live/inställningar`, all);

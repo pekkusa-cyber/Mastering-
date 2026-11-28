@@ -954,3 +954,12 @@ nav.vmenu button.sel { background: var(--accent-soft); color: #e6fff8; }
 
 /* Glas: bottenmarginalen kommer från #app (--sab) – dockan lägger inte på den en gång till */
 #app { padding-bottom: calc(var(--sab) + 2px); }
+
+/* Expandera panelen över grafen när reglagen inte ryms (main.js panelExpand) */
+.split { position: relative; width: 100%; align-self: stretch; }
+.split.xpand > .stop { display: none; }
+.sexp { position: absolute; left: 50%; transform: translateX(-50%); z-index: 6; height: 22px; padding: 0 12px; border-radius: 11px;
+  font: inherit; font-size: 11.5px; font-weight: 600; line-height: 20px; white-space: nowrap; color: var(--accent);
+  background: rgba(24,32,35,.96); border: 1px solid var(--accent-line); box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.sexp[hidden] { display: none; }
+.sexp:active { background: var(--accent-soft); }

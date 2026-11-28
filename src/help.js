@@ -9,7 +9,9 @@ export const HELP = {
       <h3>Samma upplägg i hela appen</h3>
       <p>Skärmen är delad i två fasta halvor och scrollar aldrig: <b>grafen överst</b> visar alltid det du arbetar med,
       <b>panelen</b> i mitten visar reglagen för valt block, och <b>blocken</b> längst ner (som en flytande rad med ikoner) är flödet i ljudets ordning från vänster till höger.
-      Tryck på ett block för att byta. Att dra i ett reglage byter aldrig flik.</p>
+      Tryck på ett block för att byta. Att dra i ett reglage byter aldrig flik.
+      Ryms inte alla reglage syns <b>⌃ Visa allt</b> på panelens överkant: då döljs grafen tillfälligt och panelen får hela
+      höjden. <b>⌄ Visa grafen</b> tar tillbaka den (läget följer med när du byter block, och slutar när du byter vy).</p>
       <h3>Rubriken</h3>
       <ul>
         <li><b>🎧</b> – hörlurskorrigeringen (neutrala lurar). Grön = på, grå = av. Fungerar helt för sig.</li>
