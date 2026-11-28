@@ -970,7 +970,7 @@ nav.vmenu button.sel { background: var(--accent-soft); color: #e6fff8; }
 
 /* Hela EQ:n ska ryma på en vanlig telefon även med flikraden (EQ 2): tätare lodräta fadrar när höjden är knapp */
 @media (max-height: 920px) {
-  .spanel .faders .vrow { min-height: 46px; }
+  .spanel .faders .vrow { min-height: 38px; }
   .spanel .faders .sl.vf { gap: 2px; }
   .spanel .faders .vs { height: 22px; }
   .spanel .faders .vbtns { gap: 2px; }
@@ -979,3 +979,6 @@ nav.vmenu button.sel { background: var(--accent-soft); color: #e6fff8; }
   .spanel .faders .sl.vf > .i { height: 14px; }
   .spanel .faders { padding-top: 6px; }
 }
+
+/* Låt: spelarkortet får lite mindre höjd på en vanlig telefon, så att hela EQ:n (med M/S) ryms under det */
+@media (max-height: 880px) { .stop.fil { flex-basis: 27%; min-height: 190px; } }

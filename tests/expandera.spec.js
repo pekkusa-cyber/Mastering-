@@ -51,14 +51,23 @@ test('Fil: EQ med låt – Visa allt ger fadrarna mer höjd', async ({ page }) =
   expect(await page.locator('#spanel').evaluate(hidden)).toBeLessThanOrEqual(4);
 });
 
-test('EQ 1 och EQ 2 (8 band) ryms helt utan scroll på en vanlig telefon (411×890)', async ({ page }) => {
-  await page.setViewportSize({ width: 411, height: 890 });
-  await page.goto('/?sim=1');
+test('EQ 1 och EQ 2 (8 band) ryms helt i Live och Låt med riktiga systemfält (411×840, status- och navigeringsfält)', async ({ page }) => {
+  const { wav, loadSong } = await import('./filhelp.js');
+  const css = ':root { --safe-area-inset-top: 28px !important; --safe-area-inset-bottom: 46px !important; }';
+  await page.setViewportSize({ width: 411, height: 840 });
+  const fits = (tag) => page.locator('#spanel').evaluate((e, t) => ({ t, over: e.scrollHeight - e.clientHeight }), tag);
+  await page.goto('/?sim=1'); await page.addStyleTag({ content: css });
   for (const b of ['eq1', 'eq2']) {
     await page.locator(`[data-block="${b}"]`).click();
     if (b === 'eq2') await page.locator('#spanel .bandrow .chip').first().click();
-    const over = await page.locator('#spanel').evaluate((e) => e.scrollHeight - e.clientHeight);
-    expect(over, `${b} är ${over} px för hög`).toBeLessThanOrEqual(4);
+    expect((await fits(`live/${b}`)).over, `live/${b}`).toBeLessThanOrEqual(4);
     await expect(page.locator('#sexp')).toBeHidden();
+  }
+  await page.goto('/?sim=1&view=fil'); await page.addStyleTag({ content: css });
+  await loadSong(page, 'x.wav', wav(2));
+  for (const b of ['eq1', 'eq2']) {
+    await page.locator(`[data-block="${b}"]`).click();
+    if (b === 'eq2') await page.locator('#spanel .bandrow .chip').first().click();
+    expect((await fits(`fil/${b}`)).over, `fil/${b}`).toBeLessThanOrEqual(4);
   }
 });
