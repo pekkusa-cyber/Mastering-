@@ -50,3 +50,15 @@ test('Fil: EQ med låt – Visa allt ger fadrarna mer höjd', async ({ page }) =
   // hela EQ:n (fadrar, M/S, frekvenser) syns utan att scrolla
   expect(await page.locator('#spanel').evaluate(hidden)).toBeLessThanOrEqual(4);
 });
+
+test('EQ 1 och EQ 2 (8 band) ryms helt utan scroll på en vanlig telefon (411×890)', async ({ page }) => {
+  await page.setViewportSize({ width: 411, height: 890 });
+  await page.goto('/?sim=1');
+  for (const b of ['eq1', 'eq2']) {
+    await page.locator(`[data-block="${b}"]`).click();
+    if (b === 'eq2') await page.locator('#spanel .bandrow .chip').first().click();
+    const over = await page.locator('#spanel').evaluate((e) => e.scrollHeight - e.clientHeight);
+    expect(over, `${b} är ${over} px för hög`).toBeLessThanOrEqual(4);
+    await expect(page.locator('#sexp')).toBeHidden();
+  }
+});

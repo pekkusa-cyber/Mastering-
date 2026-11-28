@@ -967,3 +967,15 @@ nav.vmenu button.sel { background: var(--accent-soft); color: #e6fff8; }
 /* Kompressorns staplar är uppskattade: märkta, och nedtonade när inget bearbetas */
 .stop .lbl .est { flex: 0 0 auto; font-size: 10.5px; color: var(--dim); }
 .grwrap.idle .grb b, .grwrap.idle .grt em { opacity: .4; }
+
+/* Hela EQ:n ska ryma på en vanlig telefon även med flikraden (EQ 2): tätare lodräta fadrar när höjden är knapp */
+@media (max-height: 920px) {
+  .spanel .faders .vrow { min-height: 46px; }
+  .spanel .faders .sl.vf { gap: 2px; }
+  .spanel .faders .vs { height: 22px; }
+  .spanel .faders .vbtns { gap: 2px; }
+  .spanel .faders .vbtns button.mbtn, .spanel .faders .vbtns .solo { height: 22px; }
+  .spanel .faders .vu { margin: -3px 0 -1px; line-height: 1; font-size: 10px; }
+  .spanel .faders .sl.vf > .i { height: 14px; }
+  .spanel .faders { padding-top: 6px; }
+}
