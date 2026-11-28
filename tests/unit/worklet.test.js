@@ -28,7 +28,7 @@ function song(sec) {
 /** Kör processorn och samlar utsignalen (vänster kanal) efter en uppvärmning. */
 function run(which, matchGain, params, [L, R], extra = {}) {
   const p = new Proc();
-  p.onMessage({ type: 'params', params, drive: 0 });
+  p.onMessage({ type: 'params', params, drive: extra.drive ?? 0 });
   p.onMessage({ type: 'ab', which, matchGain, auto: !!extra.auto });
   if (extra.monitor) p.onMessage({ type: 'monitor', ...extra.monitor });
   const out = new Float32Array(L.length);
@@ -102,4 +102,19 @@ test('mono, lyssna som mobil, Δ på de-essern och automatisk Lika nivå', () =>
   const m = posted.filter((x) => x.type === 'meter').at(-1);
   assert.ok(m && m.matchGain > 0.45 && m.matchGain < 0.56, `matchGain ${m?.matchGain}`); // B är 6 dB lägre ⇒ A sänks ≈ ×0,5
   assert.ok(Array.isArray(m.gr.mbc) && Number.isFinite(m.gr.limiter));
+});
+
+test('det man hör i spelaren (B) är exakt det som renderas och exporteras (samma kedja, samma drive)', async () => {
+  const { renderMaster } = await import('../../src/dsp/render.js');
+  const src = song(4);
+  for (const id of ['suno-fix', 'edm-hogt', 'lofi']) {
+    const params = liveToFile(BUILTIN_PRESETS.find((p) => p.id === id).params, {}, id);
+    const r = renderMaster({ fs: FS, channels: src.map((c) => c.slice()) }, params);
+    const B = run('master', 1, { ...params, inLufs: r.original.integrated }, src, { drive: r.drive });
+    // spelaren är fördröjd med limiterns latens, renderingen är det inte
+    const lag = B.latency;
+    let e2 = 0, ref = 0;
+    for (let i = FS; i < src[0].length - FS / 2; i++) { const d = B.out[i] - r.channels[0][i - lag]; e2 += d * d; ref += r.channels[0][i - lag] ** 2; }
+    assert.ok(10 * Math.log10(e2 / ref + 1e-30) < -60, `${id}: spelaren avviker från exporten (${(10 * Math.log10(e2 / ref)).toFixed(1)} dB)`);
+  }
 });

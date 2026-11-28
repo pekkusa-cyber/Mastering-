@@ -963,3 +963,7 @@ nav.vmenu button.sel { background: var(--accent-soft); color: #e6fff8; }
   background: rgba(24,32,35,.96); border: 1px solid var(--accent-line); box-shadow: 0 4px 14px rgba(0,0,0,.45); }
 .sexp[hidden] { display: none; }
 .sexp:active { background: var(--accent-soft); }
+
+/* Kompressorns staplar är uppskattade: märkta, och nedtonade när inget bearbetas */
+.stop .lbl .est { flex: 0 0 auto; font-size: 10.5px; color: var(--dim); }
+.grwrap.idle .grb b, .grwrap.idle .grt em { opacity: .4; }

@@ -316,8 +316,10 @@ function topPart(b = block()) {
     g = `<div class="scrbox${handles.length ? ' edit' : ''}" data-screen="${b}">${spectrumEqSvg({ bands: ui.spectrum?.bands, edges: BAND_EDGES, p: shown, handles, H: 240, W: 380 })}</div>`;
   } else if (b === 'comp') {
     const e = estimate(p);
-    const sel = compSel(), m = p.mbc[sel];
-    g = `<div class="grwrap">${p.mbc.map((x, i) => `<div class="grb${i === sel ? ' sel' : ''}${en(`mbc${i}`) ? '' : ' off'}"><b>${x.ratio > 1.0001 ? `−${(e.mbcGr[i] || 0).toFixed(1)}` : '0.0'}</b><div class="grt"><em style="height:${Math.min(100, (e.mbcGr[i] || 0) * 8)}%"></em></div><span>${COMP_NAMES[i]}</span></div>`).join('')}
+    const sel = compSel(), m = p.mbc[sel], st = ui.status || {};
+    // Staplarna är en uppskattning från inställningen – inte en mätning. När inget bearbetas (Före, motorn står still) tonas de ned.
+    const live = !!(st.running && !st.bypass && st.on);
+    g = `<div class="grwrap${live ? '' : ' idle'}" title="Uppskattad nedtryckning per band">${p.mbc.map((x, i) => `<div class="grb${i === sel ? ' sel' : ''}${en(`mbc${i}`) ? '' : ' off'}"><b>${x.ratio > 1.0001 ? `−${(e.mbcGr[i] || 0).toFixed(1)}` : '0.0'}</b><div class="grt"><em style="height:${Math.min(100, (e.mbcGr[i] || 0) * 8)}%"></em></div><span>${COMP_NAMES[i]}</span></div>`).join('')}
       <div class="tfbox">${transferSvg({ threshold: m.threshold, ratio: m.ratio, knee: m.knee, preGain: m.preGain, postGain: m.postGain })}${COMP_NAMES[sel]}: in → ut</div></div>`;
   } else if (b === 'limiter') {
     const e = estimate(p), l = p.limiter;
@@ -330,7 +332,8 @@ function topPart(b = block()) {
       <div class="lvb after"><b>${fmtDb(after - before)}</b><div class="lvt"><em style="height:${h(after)}%"></em></div>Efter</div>
       <div class="lvinfo">${ui.constant ? `<b data-testid="compread2">${fmtDb(compensation(effective()))} dB</b>kompenseras så att Efter låter lika högt som Original (Konstant utnivå)` : '<b>av</b>Konstant utnivå – ställ nivån själv med Ut'}</div></div>`;
   }
-  return `<div class="lbl">${statusLine()}<span class="grow"></span></div>${g}${clipChip()}${soloChip()}${toast()}`;
+  const est = b === 'comp' ? '<span class="est">≈ uppskattat</span>' : '';
+  return `<div class="lbl">${statusLine()}<span class="grow"></span>${est}</div>${g}${clipChip()}${soloChip()}${toast()}`;
 }
 
 /** Liten in/ut-kurva för en kompressor eller limiter. */
