@@ -74,7 +74,27 @@ const matchGain = () => {
   const g = r && F.matched ? 10 ** ((r.metrics.integrated - r.original.integrated) / 20) : 1;
   return Number.isFinite(g) ? g : 1;
 };
-const applyAb = () => player.setAb(F.ab, matchGain(), F.matched && F.autoMatch);
+const applyAb = () => { player.setAb(F.ab, matchGain(), F.matched && F.autoMatch); updateAbNote(); };
+/** Vad som påverkar det man hör på A trots att filen är orörd: lyssningshjälpen och nivåmatchningen (aldrig kedjan). */
+export function abHelpers() {
+  const out = [];
+  if (F.matched) {
+    const g = 20 * Math.log10(matchGain());
+    out.push(F.autoMatch ? 'Lika nivå (automatisk volym)' : `Lika nivå (${g >= 0 ? '+' : ''}${g.toFixed(1)} dB)`);
+  }
+  if (F.mono) out.push('Mono');
+  if (F.sim !== 'normal') out.push(`Som ${F.sim}`);
+  if (F.listen) out.push(`${F.listen.mode === 'solo' ? 'Bara' : 'Utan'} ${AREA_NAME(F.listen.area)}`);
+  return out;
+}
+const abNoteHtml = () => {
+  const h = abHelpers();
+  return `<div class="abnote" id="f-abnote" role="status"><b>A · Originalet – orörd fil</b> Alla reglage är av.<span id="f-abhelp" class="abhelp">${h.length ? ` Lyssnar med: ${esc(h.join(', '))}.` : ''}</span><button type="button" class="btn small" id="f-to-b">Till B</button></div>`;
+};
+function updateAbNote() {
+  const el = document.getElementById('f-abhelp');
+  if (el) { const h = abHelpers(); el.textContent = h.length ? ` Lyssnar med: ${h.join(', ')}.` : ''; }
+}
 
 // ---- Lyssna på ett område (M/S på ett band) ----
 function matchArea(i) {
@@ -93,6 +113,7 @@ function sendMonitor() {
   if (!realtime) return;
   const listen = F.listen ? { ...F.listen, ...(([lo, hi]) => ({ lo, hi }))(areaOf(F.listen.area)) } : null;
   player.setMonitor({ listen, mono: F.mono, sim: F.sim, delta: F.delta ? 'deEss' : null });
+  updateAbNote();
 }
 
 // ---- Ångra ----
@@ -580,7 +601,7 @@ export function filView() {
     return `${subbar()}<div class="split" data-split="fil"><div class="stop fil" id="stop">${top}</div>${view}</div>`;
   }
   const panels = { quick: panelQuick, in: panelIn, eq1: panelEq1, comp: panelComp, eq2: panelEq2, farg: panelFarg, lim: panelLim, out: panelOut };
-  const panel = `${F.fromLiveMsg ? `<p class="hint small ok" id="f-fromlive">${esc(F.fromLiveMsg)}</p>` : ''}${panels[b]()}`;
+  const panel = `${F.fromLiveMsg ? `<p class="hint small ok" id="f-fromlive">${esc(F.fromLiveMsg)}</p>` : ''}${F.input ? abNoteHtml() : ''}${panels[b]()}`;
   F.fromLiveMsg = '';
   return `${subbar()}${split({ view: 'fil', top, blocks: F_BLOCKS.map((x) => ({ ...x, dot: blockOn(x.id) })), active: b, panel, topCls: 'fil' })}`;
 }
@@ -1002,6 +1023,8 @@ export function bindFil(root) {
   // Raden: låt, A/B, ångra, export
   (root.querySelector('#f-song') || {}).onclick = songSheet;
   const ab = root.querySelector('#f-ab');
+  const toB = root.querySelector('#f-to-b');
+  if (toB && ab) toB.onclick = () => { if (F.ab !== 'master') ab.click(); };
   if (ab) ab.onclick = () => { F.ab = F.ab === 'master' ? 'orig' : 'master'; applyAb(); ab.classList.toggle('on', F.ab === 'master'); ab.setAttribute('aria-pressed', String(F.ab === 'master')); };
   (root.querySelector('#f-undo') || {}).onclick = undo;
   (root.querySelector('#f-exportbtn') || {}).onclick = exportSheet;

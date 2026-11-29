@@ -118,3 +118,32 @@ test('det man hör i spelaren (B) är exakt det som renderas och exporteras (sam
     assert.ok(10 * Math.log10(e2 / ref + 1e-30) < -60, `${id}: spelaren avviker från exporten (${(10 * Math.log10(e2 / ref)).toFixed(1)} dB)`);
   }
 });
+
+test('A är orörd: samma utsignal oavsett preset, reglage, drive och mål – bit för bit lika originalet (efter limiterns fördröjning)', () => {
+  const src = song(4);
+  const mk = (id, extra = {}) => liveToFile(BUILTIN_PRESETS.find((p) => p.id === id).params, extra, id);
+  const outs = [
+    run('orig', 1, mk('flat'), src).out,
+    run('orig', 1, mk('edm-hogt', { target: 'loud' }), src, { drive: 9 }).out,
+    run('orig', 1, { ...mk('lofi'), output: -6, trim: 8 }, src, { drive: -12 }).out,
+  ];
+  const lag = run('orig', 1, mk('flat'), src).latency;
+  for (const o of outs) {
+    let worst = 0;
+    for (let i = FS; i < src[0].length; i++) worst = Math.max(worst, Math.abs(o[i] - src[0][i - lag]));
+    assert.ok(worst < 1e-6, `A avviker från originalfilen med ${worst}`);
+  }
+});
+
+test('A med Lika nivå: bara en jämn förstärkning (volymen), aldrig någon klangändring', () => {
+  const src = song(6);
+  const params = liveToFile(BUILTIN_PRESETS.find((p) => p.id === 'tat-pop').params, {}, 'tat-pop');
+  const lag = run('orig', 1, params, src).latency;
+  const A = run('orig', 1, params, src, { auto: true }).out;
+  // förhållandet mellan A och originalet ska vara (nästan) konstant över tid
+  const ratios = [];
+  for (let i = FS * 4; i < FS * 6; i += 997) if (Math.abs(src[0][i - lag]) > 0.02) ratios.push(A[i] / src[0][i - lag]);
+  const mean = ratios.reduce((a, b) => a + b, 0) / ratios.length;
+  const spread = Math.max(...ratios.map((r) => Math.abs(r - mean))) / Math.abs(mean);
+  assert.ok(ratios.length > 20 && spread < 0.05, `A får olika förstärkning för olika delar av låten (${(spread * 100).toFixed(1)} %)`);
+});

@@ -438,3 +438,30 @@ test('🎧 på, Fil spelar, 🎧 av: motorn stängs inte (pausen är tillfällig
   await expect.poll(() => page.evaluate(async () => (await window.__sim.getStatus()).bypass)).toBe(false);
   expect(await page.evaluate(async () => (await window.__sim.getStatus()).running)).toBe(true);
 });
+
+test('A (originalet): alla reglage är avstängda och visas så, med synlig lista över lyssningshjälp; B ändrar som vanligt', async ({ page }) => {
+  await page.goto('/?sim=1&view=fil');
+  await loadSong(page, 'x.wav', wav(2));
+  await page.locator('[data-block="comp"]').click();
+  await expect(page.locator('#f-abnote')).toBeHidden(); // B: ingen avstängning
+  await page.locator('#f-ab').click(); // A
+  await expect(page.locator('#f-abnote')).toBeVisible();
+  await expect(page.locator('#f-abnote')).toContainText('Originalet');
+  await expect(page.locator('#f-abnote')).toContainText('Lika nivå');
+  // reglagen går inte att röra på A
+  const sl = page.locator('#spanel input[type=range]').first();
+  const top = (e) => { let n = e; while (n.parentElement && n.parentElement.id !== 'spanel') n = n.parentElement; return n; }; // reglagets behållare i panelen
+  expect(await sl.evaluate((e, f) => getComputedStyle(eval(f)(e)).pointerEvents, top.toString())).toBe('none');
+  expect(await sl.evaluate((e, f) => Number(getComputedStyle(eval(f)(e)).opacity), top.toString())).toBeLessThan(0.6);
+  // flikarna (band) och blocken går att använda för att titta
+  await page.locator('#spanel .bandrow .chip').nth(1).click({ trial: true });
+  // Mono och Som mobil syns i raden (de påverkar även A)
+  await page.locator('#f-listen').click();
+  await page.getByRole('button', { name: 'Mono', exact: true }).first().click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#f-abhelp')).toContainText('Mono');
+  // Till B: tillbaka till vanlig vy, reglagen fungerar igen
+  await page.locator('#f-to-b').click();
+  await expect(page.locator('#f-abnote')).toBeHidden();
+  expect(await sl.evaluate((e, f) => getComputedStyle(eval(f)(e)).pointerEvents, top.toString())).not.toBe('none');
+});
