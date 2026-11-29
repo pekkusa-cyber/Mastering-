@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { block } from './helpers.js';
 import { wav, loadSong } from './filhelp.js';
 // "Apa-test": i varje block i Live och Fil trycks varje synlig knapp, ett ark i taget stängs igen. Inga JavaScript-fel får
 // uppstå och appen ska fortfarande fungera efteråt (rubriken och blocken finns kvar).
@@ -25,7 +26,7 @@ test('Live: varje knapp i varje block går att trycka på utan fel', async ({ pa
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/?sim=1&mic=1');
   for (const b of ['quick', 'in', 'eq1', 'comp', 'eq2', 'limiter', 'out']) {
-    await page.locator(`[data-block="${b}"]`).click();
+    await block(page, b);
     await clickAll(page, '#spanel', `live/${b}`, errors);
     if (errors.length) break;
   }
@@ -40,7 +41,7 @@ test('Fil: varje knapp i varje block (och grafen) går att trycka på utan fel',
   await page.goto('/?sim=1&view=fil');
   await loadSong(page, 'apa.wav', wav(3, { wide: true }));
   for (const b of ['quick', 'in', 'eq1', 'comp', 'eq2', 'farg', 'lim', 'out']) {
-    await page.locator(`[data-block="${b}"]`).click();
+    await block(page, b);
     await clickAll(page, '#spanel', `fil/${b}`, errors);
     if (errors.length) break;
     if (!(await page.locator('[data-block="quick"]').count())) await page.locator('#f-mode-exit').click().catch(() => {});

@@ -67,6 +67,8 @@ function bind() {
   // Blocken (samma i alla vyer): välj vilken del som visas i panelen
   root.querySelectorAll('[data-block]').forEach((b) => {
     b.onclick = () => {
+      // Tryck på blocket som redan är valt: expandera panelen (upp till rubriken) – ett tryck till återställer
+      if (b.classList.contains('on')) { ui.panelBig = !ui.panelBig; render(); return; }
       ui.blocks = { ...ui.blocks, [ui.view]: b.dataset.block };
       if (ui.view === 'live') ui.liveBlock = b.dataset.block;
       render();
@@ -75,7 +77,7 @@ function bind() {
   });
   root.querySelectorAll('[data-view]').forEach((b) => {
     b.onclick = () => {
-      if (b.dataset.view === ui.view) return;
+      if (b.dataset.view === ui.view) { if (vm) vm.hidden = true; menu?.setAttribute('aria-expanded', 'false'); return; } // samma vy: stäng bara menyn
       ui.view = b.dataset.view; ui.msg = ''; ui.panelBig = false;
       if (ui.view !== 'fil') stopFilePlayback();
       setMonitor((ui.view === 'analys' || wantsSpectrum()) && !document.hidden);
@@ -107,8 +109,9 @@ let expandObs = null;
 function panelExpand() {
   expandObs?.disconnect(); expandObs = null;
   const sp = root.querySelector('.split'), pan = sp?.querySelector('#spanel');
-  if (!sp || !pan) return;
+  if (!sp || !pan) { root.classList.remove('xpand'); return; }
   sp.classList.toggle('xpand', !!ui.panelBig);
+  root.classList.toggle('xpand', !!ui.panelBig); // raderna under rubriken göms också – bara A/B (Före/Efter) blir kvar
   sp.insertAdjacentHTML('beforeend', '<button type="button" class="sexp" id="sexp" hidden></button>');
   const btn = sp.querySelector('#sexp');
   btn.onclick = () => { ui.panelBig = !ui.panelBig; render(); };

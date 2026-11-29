@@ -969,7 +969,7 @@ nav.vmenu button.sel { background: var(--accent-soft); color: #e6fff8; }
 .grwrap.idle .grb b, .grwrap.idle .grt em { opacity: .4; }
 
 /* Hela EQ:n ska ryma på en vanlig telefon även med flikraden (EQ 2): tätare lodräta fadrar när höjden är knapp */
-@media (max-height: 920px) {
+@media (max-height: 1000px) {
   .spanel .faders .vrow { min-height: 38px; }
   .spanel .faders .sl.vf { gap: 2px; }
   .spanel .faders .vs { height: 22px; }
@@ -981,4 +981,13 @@ nav.vmenu button.sel { background: var(--accent-soft); color: #e6fff8; }
 }
 
 /* Låt: spelarkortet får lite mindre höjd på en vanlig telefon, så att hela EQ:n (med M/S) ryms under det */
-@media (max-height: 880px) { .stop.fil { flex-basis: 27%; min-height: 190px; } }
+@media (max-height: 1000px) { .stop.fil { flex-basis: 27%; min-height: 190px; } }
+
+/* Expanderad panel: grafen och raderna under rubriken göms – bara A/B (Låt) eller Före/Efter (Live) blir kvar */
+#app.xpand .split > .stop, #app.xpand .subbar.fpreset, #app.xpand .subbar > :not(.abmini), #app.xpand .sim { display: none; }
+#app.xpand .subbar { margin-bottom: 14px; }
+/* Expanderad: reglageraderna lite tätare så att även kompressorns och Ut:s alla reglage ryms */
+#app.xpand .spanel .srows .sl { padding: 4px 0 3px; }
+#app.xpand .spanel .srows .slhead { min-height: 26px; }
+#app.xpand .spanel .srows .step { width: 30px; height: 30px; }
+#app.xpand .spanel .bandrow { margin-top: 6px; }

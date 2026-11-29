@@ -192,7 +192,7 @@ for (const width of [360, 320]) test(`ingen vy är bredare än telefonen vid ${w
   }
   await go(page, 'live');
   for (const b of ['in', 'eq1', 'comp', 'eq2', 'limiter', 'out']) {
-    await page.locator(`[data-block="${b}"]`).click();
+    await block(page, b);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   }
   // Inställningsarkets Stäng-knapp syns helt

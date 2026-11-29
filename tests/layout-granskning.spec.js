@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { block } from './helpers.js';
 import { encodeWav } from '../src/dsp/wav.js';
 // Granskning av layouten: ingen text klipps, inget hamnar utanför skärmen och inga knappar/etiketter överlappar –
 // i alla vyer och block, på 360 och 412 px.
@@ -46,13 +47,13 @@ for (const [w, h] of [[360, 740], [412, 915]]) test(`granskning ${w}`, async ({ 
     await page.getByRole('button', { name: 'Meny' }).click();
     await page.locator(`#vmenu [data-view="${view}"]`).click();
     for (const b of blocks) {
-      await page.locator(`[data-block="${b}"]`).click(); await page.waitForTimeout(150);
+      await block(page, b); await page.waitForTimeout(150);
       (await page.evaluate(AUDIT)).forEach((m) => all.push(`${w}px ${view}/${b}: ${m}`));
     }
   }
   // Specialfall: lyssna på ett band (gul ruta) samtidigt som en bekräftelse syns – ✕ ska gå att trycka på
   await page.getByRole('button', { name: 'Meny' }).click(); await page.locator('#vmenu [data-view="live"]').click();
-  await page.locator('[data-block="comp"]').click(); await page.locator('[data-compband="0"]').click();
+  await block(page, 'comp'); await page.locator('[data-compband="0"]').click();
   await page.locator('[data-asolo="mbc:0"]').click();
   await expect(page.locator('#solo-off')).toBeVisible();
   // grafen ritas om flera gånger i sekunden – mät och träffa i ett enda steg
@@ -67,16 +68,16 @@ for (const [w, h] of [[360, 740], [412, 915]]) test(`granskning ${w}`, async ({ 
   await page.evaluate(() => { window.__simPeak = -6; });
   // Specialfall: kompressorn Hela låten, EQ 2 med 8 band, och Fil med en inläst låt (spelare + vågform)
   await page.getByRole('button', { name: 'Meny' }).click(); await page.locator('#vmenu [data-view="live"]').click();
-  await page.locator('[data-block="comp"]').click(); await page.locator('[data-compband="all"]').click();
+  await block(page, 'comp'); await page.locator('[data-compband="all"]').click();
   (await page.evaluate(AUDIT)).forEach((m) => all.push(`${w}px live/comp-all: ${m}`));
-  await page.locator('[data-block="eq2"]').click(); await page.locator('[data-eqband="graphic"]').click();
+  await block(page, 'eq2'); await page.locator('[data-eqband="graphic"]').click();
   (await page.evaluate(AUDIT)).forEach((m) => all.push(`${w}px live/eq2-8: ${m}`));
   await page.getByRole('button', { name: 'Meny' }).click(); await page.locator('#vmenu [data-view="fil"]').click();
   const L = new Float32Array(44100 * 2).map((_, i) => Math.sin(i / 9) * 0.3 * Math.sin(i / 20000));
   await page.locator('#f-file').setInputFiles({ name: 'en-ganska-lang-latttitel-for-test.wav', mimeType: 'audio/wav', buffer: Buffer.from(encodeWav([L, L], 44100, 16)) });
   await expect(page.locator('#f-wave')).toBeVisible({ timeout: 30000 });
   for (const b of NAMES.fil) {
-    await page.locator(`[data-block="${b}"]`).click(); await page.waitForTimeout(150);
+    await block(page, b); await page.waitForTimeout(150);
     (await page.evaluate(AUDIT)).forEach((m) => all.push(`${w}px fil-med-låt/${b}: ${m}`));
   }
   expect([...new Set(all)].filter((m) => !m.includes('vthumb')), 'layoutfel').toEqual([]);

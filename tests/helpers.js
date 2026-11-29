@@ -12,7 +12,9 @@ export const picked = (page, label) => page.getByRole('button', { name: label, e
 
 /** Öppnar ett block i nuvarande vy (samma upplägg i alla vyer). */
 export async function block(page, id) {
-  await page.locator(`[data-block="${id}"]`).click();
+  // Tryck på ett redan valt block expanderar panelen – här ska bara blocket väljas (vanlig vy)
+  if (!(await page.locator(`[data-block="${id}"].on`).count())) await page.locator(`[data-block="${id}"]`).click();
+  if (await page.locator('#app.xpand').count()) await page.locator(`[data-block="${id}"]`).click();
   await expect(page.locator(`[data-block="${id}"]`)).toHaveClass(/\bon\b/);
 }
 

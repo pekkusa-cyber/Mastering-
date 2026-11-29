@@ -51,23 +51,59 @@ test('Fil: EQ med låt – Visa allt ger fadrarna mer höjd', async ({ page }) =
   expect(await page.locator('#spanel').evaluate(hidden)).toBeLessThanOrEqual(4);
 });
 
-test('EQ 1 och EQ 2 (8 band) ryms helt i Live och Låt med riktiga systemfält (411×840, status- och navigeringsfält)', async ({ page }) => {
+// Telefonens webbvy: 411×890 med status- och navigeringsfält (systemfälten ligger innanför höjden)
+const PHONE = ':root { --safe-area-inset-top: 28px !important; --safe-area-inset-bottom: 46px !important; }';
+
+test('tryck på valt block igen expanderar upp till rubriken (bara A/B kvar), ett tryck till återställer', async ({ page }) => {
   const { wav, loadSong } = await import('./filhelp.js');
-  const css = ':root { --safe-area-inset-top: 28px !important; --safe-area-inset-bottom: 46px !important; }';
-  await page.setViewportSize({ width: 411, height: 840 });
-  const fits = (tag) => page.locator('#spanel').evaluate((e, t) => ({ t, over: e.scrollHeight - e.clientHeight }), tag);
-  await page.goto('/?sim=1'); await page.addStyleTag({ content: css });
-  for (const b of ['eq1', 'eq2']) {
-    await page.locator(`[data-block="${b}"]`).click();
-    if (b === 'eq2') await page.locator('#spanel .bandrow .chip').first().click();
-    expect((await fits(`live/${b}`)).over, `live/${b}`).toBeLessThanOrEqual(4);
-    await expect(page.locator('#sexp')).toBeHidden();
-  }
-  await page.goto('/?sim=1&view=fil'); await page.addStyleTag({ content: css });
+  await page.goto('/?sim=1&view=fil');
   await loadSong(page, 'x.wav', wav(2));
-  for (const b of ['eq1', 'eq2']) {
-    await page.locator(`[data-block="${b}"]`).click();
-    if (b === 'eq2') await page.locator('#spanel .bandrow .chip').first().click();
-    expect((await fits(`fil/${b}`)).over, `fil/${b}`).toBeLessThanOrEqual(4);
-  }
+  await page.locator('[data-block="eq1"]').click();
+  await page.locator('[data-block="eq1"]').click();
+  await expect(page.locator('#stop')).toBeHidden();
+  await expect(page.locator('#f-ab')).toBeVisible();
+  for (const id of ['#f-song', '#f-exportbtn', '#f-preset', '#f-auto', '#f-undo']) await expect(page.locator(id)).toBeHidden();
+  await expect(page.locator('#corr')).toBeAttached(); // rubrikens knappar finns kvar
+  await page.locator('#f-ab').click(); // A/B fungerar i expanderat läge
+  await page.locator('[data-block="eq1"]').click();
+  await expect(page.locator('#stop')).toBeVisible();
+  await expect(page.locator('#f-preset')).toBeVisible();
+  // Live: samma sak, Före/Efter blir kvar
+  await page.goto('/?sim=1');
+  await page.locator('[data-block="quick"]').click();
+  await expect(page.locator('#stop')).toBeHidden();
+  await expect(page.locator('#onoff')).toBeVisible();
+  await expect(page.locator('#preset')).toBeHidden();
+  await page.locator('[data-block="quick"]').click();
+  await expect(page.locator('#preset')).toBeVisible();
+});
+
+test('på telefonen: alla EQ-flikar ryms i vanlig vy, och alla flikar i alla block ryms expanderade (Live och Låt)', async ({ page }) => {
+  test.setTimeout(240000);
+  const { wav, loadSong } = await import('./filhelp.js');
+  await page.setViewportSize({ width: 411, height: 890 });
+  const over = () => page.locator('#spanel').evaluate((e) => e.scrollHeight - e.clientHeight);
+  const bad = [];
+  const run = async (view, blocks) => {
+    for (const b of blocks) {
+      if (!(await page.locator(`[data-block="${b}"].on`).count())) await page.locator(`[data-block="${b}"]`).click();
+      if (await page.locator('#app.xpand').count()) await page.locator(`[data-block="${b}"]`).click();
+      const n = await page.locator('#spanel .bandrow .chip').count();
+      for (let t = 0; t < Math.max(1, n); t++) {
+        if (n) await page.locator('#spanel .bandrow .chip').nth(t).click();
+        const o1 = await over();
+        if (/eq/.test(b) && o1 > 4) bad.push(`${view}/${b}/${t} vanlig: ${o1} px`);
+        await page.locator(`[data-block="${b}"]`).click();
+        const o2 = await over();
+        if (o2 > 4) bad.push(`${view}/${b}/${t} expanderad: ${o2} px`);
+        await page.locator(`[data-block="${b}"]`).click();
+      }
+    }
+  };
+  await page.goto('/?sim=1&mic=1'); await page.addStyleTag({ content: PHONE });
+  await run('live', ['quick', 'in', 'eq1', 'comp', 'eq2', 'limiter', 'out']);
+  await page.goto('/?sim=1&view=fil'); await page.addStyleTag({ content: PHONE });
+  await loadSong(page, 'x.wav', wav(2));
+  await run('fil', ['quick', 'in', 'eq1', 'comp', 'eq2', 'farg', 'lim', 'out']);
+  expect(bad, 'flikar som klipps').toEqual([]);
 });

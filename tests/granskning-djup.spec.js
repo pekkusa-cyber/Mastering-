@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { block } from './helpers.js';
 import { wav, loadSong } from './filhelp.js';
 // .pv = valt namn i en väljare (kan vara ett eget, hur långt som helst) – kortas medvetet med … och räknas inte som fel.
 // Djupgranskning: varje block, varje flik i panelen, grafens lägen, Fil-lägena och arken – på 320, 360 och 412 px
@@ -80,12 +81,12 @@ for (const [w, h] of [[320, 640], [360, 740], [412, 915]]) test(`djupgranskning 
   const all = [];
   // Live
   for (const b of ['quick', 'in', 'eq1', 'comp', 'eq2', 'limiter', 'out']) {
-    await page.locator(`[data-block="${b}"]`).click(); await page.waitForTimeout(100);
+    await block(page, b); await page.waitForTimeout(100);
     await auditTabs(page, `${w} live/${b}`, all);
   }
   // Expanderad panel (⌃ Visa allt) – grafen dold, panelen över hela höjden
   for (const b of ['comp', 'eq1']) {
-    await page.locator(`[data-block="${b}"]`).click(); await page.waitForTimeout(80);
+    await block(page, b); await page.waitForTimeout(80);
     if (await page.locator('#sexp').isVisible()) {
       await page.locator('#sexp').click(); await page.waitForTimeout(100);
       await auditTabs(page, `${w} live/${b} expanderad`, all);
@@ -106,7 +107,7 @@ for (const [w, h] of [[320, 640], [360, 740], [412, 915]]) test(`djupgranskning 
     if (await gb.count()) { await gb.click(); await page.waitForTimeout(100); (await page.evaluate(AUDIT)).forEach((m) => all.push(`${w} fil/graf-${g}: ${m}`)); }
   }
   for (const b of ['quick', 'in', 'eq1', 'comp', 'eq2', 'farg', 'lim', 'out']) {
-    await page.locator(`[data-block="${b}"]`).click(); await page.waitForTimeout(100);
+    await block(page, b); await page.waitForTimeout(100);
     await auditTabs(page, `${w} fil/${b}`, all);
   }
   await auditSheet(page, () => page.locator('#f-preset').click(), `${w} fil/huvudpreset`, all);
@@ -114,7 +115,7 @@ for (const [w, h] of [[320, 640], [360, 740], [412, 915]]) test(`djupgranskning 
   await auditSheet(page, () => page.locator('#f-exportbtn').click(), `${w} fil/export`, all);
   await auditSheet(page, () => page.locator('#f-listen').click(), `${w} fil/lyssna`, all);
   await auditSheet(page, () => page.locator('#f-auto').click(), `${w} fil/auto`, all);
-  await page.locator('[data-block="farg"]').click();
+  await block(page, 'farg');
   await auditSheet(page, () => page.locator('#fmod-farg').click(), `${w} fil/färg-preset`, all);
   // Lägena
   for (const mode of ['assist', 'compare', 'album']) {
@@ -126,12 +127,12 @@ for (const [w, h] of [[320, 640], [360, 740], [412, 915]]) test(`djupgranskning 
       if (await st.count() && await st.isEnabled()) { await st.click(); await page.waitForTimeout(120); (await page.evaluate(AUDIT)).forEach((m) => all.push(`${w} fil/assist-${s}: ${m}`)); }
     }
     const exit = page.locator('#f-mode-exit');
-    if (await exit.count()) await exit.click(); else await page.locator('[data-block="quick"]').click();
+    if (await exit.count()) await exit.click(); else await block(page, 'quick');
   }
   // Analys och Mer
   for (const [view, blocks] of [['analys', ['analysera', 'resultat', 'referenser']], ['mer', ['perm', 'debug', 'app']]]) {
     await page.locator('#menu').click(); await page.locator(`#vmenu [data-view="${view}"]`).click();
-    for (const b of blocks) { await page.locator(`[data-block="${b}"]`).click(); await page.waitForTimeout(100); (await page.evaluate(AUDIT)).forEach((m) => all.push(`${w} ${view}/${b}: ${m}`)); }
+    for (const b of blocks) { await block(page, b); await page.waitForTimeout(100); (await page.evaluate(AUDIT)).forEach((m) => all.push(`${w} ${view}/${b}: ${m}`)); }
   }
   expect([...new Set(all)].filter((m) => !m.includes('vthumb')), 'layoutfel').toEqual([]);
   expect([...new Set(jsErrors)], 'JavaScript-fel').toEqual([]);
