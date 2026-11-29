@@ -991,3 +991,7 @@ nav.vmenu button.sel { background: var(--accent-soft); color: #e6fff8; }
 #app.xpand .spanel .srows .slhead { min-height: 26px; }
 #app.xpand .spanel .srows .step { width: 30px; height: 30px; }
 #app.xpand .spanel .bandrow { margin-top: 6px; }
+/* Expanderad Ut i Låt: mätartabellen och knappraden tätare, så att allt ryms även med bredare typsnitt */
+#app.xpand .spanel table.meters th, #app.xpand .spanel table.meters td { padding: 3px 4px; font-size: 13px; }
+#app.xpand .spanel .pfoot { margin-top: 4px; }
+#app.xpand .spanel > .seg { margin-top: 6px; }

@@ -52,7 +52,7 @@ test('Fil: EQ med låt – Visa allt ger fadrarna mer höjd', async ({ page }) =
 });
 
 // Telefonens webbvy: 411×890 med status- och navigeringsfält (systemfälten ligger innanför höjden)
-const PHONE = ':root { --safe-area-inset-top: 28px !important; --safe-area-inset-bottom: 46px !important; }';
+const PHONE = ":root { --safe-area-inset-top: 28px !important; --safe-area-inset-bottom: 46px !important; } #app, #app * { font-family: 'DejaVu Sans', sans-serif !important; }"; // värsta fall: CI:ns breda reservtypsnitt
 
 test('tryck på valt block igen expanderar upp till rubriken (bara A/B kvar), ett tryck till återställer', async ({ page }) => {
   const { wav, loadSong } = await import('./filhelp.js');
