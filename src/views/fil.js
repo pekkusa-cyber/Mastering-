@@ -9,7 +9,7 @@ import { BUILTIN_PRESETS, EQ_CUTOFFS, MBC_CUTOFFS, MBC_NAMES, RANGES, PEQ_BANDS,
 import { FILE_RANGES, FILE_STAGES, MATCH_FREQS, TARGETS, applyFileEnables, fileCharacter, masterChecks, fileNeutral, liveToFile, sanitizeFile, exportFileSettings, parseFileSettings } from '../master.js';
 import { compareProfiles, matchEqCurve, profileFromChannels, toFileMatchEq } from '../analysis.js';
 import { currentRef, selectRef } from '../refs.js';
-import { ask, bindPicker, bindSliders, esc, fmtDb, getPath, infoBtn, picker, saveFile, setPath, sheet, slider, soloBtn, split, toggle, vfader } from '../ui.js';
+import { ask, bindPicker, bindSliders, esc, fmtDb, getPath, infoBtn, picker, saveFile, lastSavedFile, setPath, sheet, slider, soloBtn, split, toggle, vfader } from '../ui.js';
 import { spectrumSvg, bindSpectrum } from '../spectrum.js';
 import { decodeFile, mmss, resample } from '../audio.js';
 import { AbPlayer, RealtimePlayer, renderInWorker } from '../filemaster.js';
@@ -20,6 +20,8 @@ import { AUTO_STRENGTHS, AUTO_STYLES, autoMaster, diagnose, edgeLevels } from '.
 import { PRESET_ICONS, allPresets, presetGroups, removeUserPreset } from './live.js';
 import { refGroups } from './analys.js';
 import { saveSong, loadSong, forgetSong, saveFileState, loadFileState } from '../filestore.js';
+import { FolderSave, folderSupported, loadExportFolder, pickExportFolder, clearExportFolder } from '../folder.js';
+import { cleanFileName, suggestName } from '../exportname.js';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 
@@ -34,11 +36,12 @@ const F = (ui.file = {
   assistStep: 1, assistPick: 'B', compare: null, saved: false,
 });
 load('fileVersions', []).then((v) => { F.versions = v; });
+loadExportFolder().then((v) => { F.exportFolder = v; });
 /** Versionerna hör till låten de sparades för (äldre sparningar utan låtnamn visas för alla). */
 const songVersions = () => F.versions.filter((v) => !v.song || v.song === F.name);
 
 const presetOf = (id) => allPresets().find((p) => p.id === id);
-const fileDeps = () => ({ isNative, Filesystem, Directory, Encoding, Share });
+const fileDeps = () => ({ isNative, Filesystem, Directory, Encoding, Share, FolderSave });
 const en = (k) => F.enabled[k] !== false;
 /** Inställningen som exporteras: avslagna delar neutrala. */
 /** Till direktlyssningen: alltid med låtens nivå in (nivåanpassningen), även för versioner och förslag. */
@@ -706,14 +709,22 @@ function setFilePlaying(on) {
 }
 export function stopFilePlayback() { player.pause(); clearInterval(ticker); resumeLive(); setFilePlaying(false); }
 
-async function exportWav(channels, fs, baseName) {
+/** Filnamnet i exportrutan: det man skrivit (för just den här låten och presetten) eller förslaget "Låt - Preset 24bit 44k". */
+function exportNameDefault() {
+  return suggestName(F.name, presetOf(F.presetId)?.name || '', F.bits, F.rate);
+}
+const exportNameKey = () => `${F.name}|${F.presetId}`;
+const exportNameValue = () => (F.exportName?.key === exportNameKey() ? F.exportName.value : exportNameDefault());
+
+async function exportWav(channels, fs, baseName, { fileName = '', share = false } = {}) {
   let ch = await resample(channels, fs, F.rate);
   // Omsamplingen kan flytta toppar mellan samplen en aning – håll taket även efter den
   const ceil = 10 ** (F.params.ceiling / 20), tp = truePeak(ch);
   if (tp > ceil) { const k = ceil / tp; ch = ch.map((c) => c.map((v) => v * k)); }
   const wav = encodeWav(ch, F.rate, F.bits);
-  const name = `${baseName.replace(/\.[^.]+$/, '') || 'master'} - master ${F.bits}bit ${F.rate === 44100 ? '44k' : '48k'}.wav`;
-  return { name, how: await saveFile(name, wav, 'audio/wav', fileDeps()) };
+  const name = cleanFileName(fileName) || `${baseName.replace(/\.[^.]+$/, '') || 'master'} - master ${F.bits}bit ${F.rate === 44100 ? '44k' : '48k'}.wav`;
+  const how = await saveFile(name, wav, 'audio/wav', { ...fileDeps(), folder: share ? null : F.exportFolder });
+  return { name: lastSavedFile()?.name || name, how, folder: lastSavedFile()?.folder || '' };
 }
 
 
@@ -885,24 +896,39 @@ function exportSheet() {
   const d = sheet(`<h2>Exportera</h2>
     <div class="seg"><button data-bits="24" class="${F.bits === 24 ? 'sel' : ''}">24 bit</button><button data-bits="16" class="${F.bits === 16 ? 'sel' : ''}">16 bit</button></div>
     <div class="seg"><button data-rate="44100" class="${F.rate === 44100 ? 'sel' : ''}">44,1 kHz</button><button data-rate="48000" class="${F.rate === 48000 ? 'sel' : ''}">48 kHz</button></div>
-    <ul class="checks" data-testid="exportchecks">${checks.map(([k, t]) => `<li class="${k}">${k === 'ok' ? '✓' : k === 'bad' ? '✕' : '!'} ${esc(t)}</li>`).join('')}</ul>
-    ${F.stale || !F.result ? '<button class="btn primary wide" id="f-render-exp">Rendera</button>' : '<button class="btn primary wide" id="f-export">Exportera WAV</button>'}
+    <label class="exname"><span>Filnamn</span><span class="exrow"><input type="text" id="f-exname" value="${esc(exportNameValue())}" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Filnamn"><i>.wav</i></span></label>
+    ${folderSupported ? `<div class="exfolder" id="f-exfolder"><span>Sparas i</span><b id="f-exfname">${esc(F.exportFolder?.name || 'Ingen mapp vald – Androids dela-meny öppnas')}</b>
+      <span class="exbtns"><button type="button" class="btn small" id="f-pickfolder">${F.exportFolder ? 'Byt mapp' : 'Välj mapp'}</button>${F.exportFolder ? '<button type="button" class="btn small" id="f-clearfolder" aria-label="Ta bort vald mapp">✕</button>' : ''}</span></div>` : ''}
+    ${F.stale || !F.result ? '<button class="btn primary wide" id="f-render-exp">Rendera</button>' : `<button class="btn primary wide" id="f-export">${F.exportFolder ? 'Spara i mappen' : 'Exportera WAV'}</button>${folderSupported && F.exportFolder ? '<button class="btn wide" id="f-share">Dela… (Androids dela-meny)</button>' : ''}`}
     <p class="hint" id="f-exportmsg">${esc(F.exportMsg || '')}</p>
+    <ul class="checks" data-testid="exportchecks">${checks.map(([k, t]) => `<li class="${k}">${k === 'ok' ? '✓' : k === 'bad' ? '✕' : '!'} ${esc(t)}</li>`).join('')}</ul>
     ${monoCard()}`, { cls: 'exportsheet' });
   d.querySelectorAll('[data-bits]').forEach((b) => { b.onclick = () => { F.bits = Number(b.dataset.bits); d.close(); exportSheet(); }; });
   d.querySelectorAll('[data-rate]').forEach((b) => { b.onclick = () => { F.rate = Number(b.dataset.rate); d.close(); exportSheet(); }; });
   const rr = d.querySelector('#f-render-exp');
   if (rr) rr.onclick = async () => { rr.disabled = true; rr.textContent = 'Renderar…'; clearTimeout(renderTimer); await doRender(); d.close(); exportSheet(); };
-  const ex = d.querySelector('#f-export');
-  if (ex) ex.onclick = async () => {
+  const nameInput = d.querySelector('#f-exname');
+  if (nameInput) nameInput.oninput = () => { F.exportName = { key: exportNameKey(), value: nameInput.value }; };
+  const pick = d.querySelector('#f-pickfolder');
+  if (pick) pick.onclick = async () => {
+    try { const f = await pickExportFolder(); if (f) { F.exportFolder = f; F.exportMsg = ''; d.close(); exportSheet(); } }
+    catch (e) { d.querySelector('#f-exportmsg').textContent = `Kunde inte öppna mappväljaren: ${e.message}`; }
+  };
+  const clr = d.querySelector('#f-clearfolder');
+  if (clr) clr.onclick = async () => { await clearExportFolder(); F.exportFolder = null; F.exportMsg = ''; d.close(); exportSheet(); };
+  const doExport = async (share) => {
     const msg = d.querySelector('#f-exportmsg');
     msg.textContent = 'Förbereder filen…';
     try {
-      const { name, how } = await exportWav(F.result.channels, F.result.fs, F.name);
-      F.exportMsg = how === 'shared' ? `Sparad som "${name}" (Dokument/Masterlab) – välj var den ska delas.` : `Nedladdad: ${name}`;
+      const { name, how, folder } = await exportWav(F.result.channels, F.result.fs, F.name, { fileName: nameInput?.value || '', share });
+      F.exportMsg = how === 'folder' ? `Sparad som "${name}" i ${folder}.` : how === 'shared' ? `Sparad som "${name}" (Dokument/Masterlab) – välj var den ska delas.` : `Nedladdad: ${name}`;
     } catch (e) { F.exportMsg = `Exporten misslyckades: ${e.message}`; }
     msg.textContent = F.exportMsg;
   };
+  const ex = d.querySelector('#f-export');
+  if (ex) ex.onclick = () => doExport(false);
+  const sh = d.querySelector('#f-share');
+  if (sh) sh.onclick = () => doExport(true);
 }
 function listenSheet() {
   const seg = (name, cur, opts) => `<div class="seg" data-lseg="${name}">${opts.map(([v, l]) => `<button data-lv="${v}" class="${cur === v ? 'sel' : ''}">${l}</button>`).join('')}</div>`;

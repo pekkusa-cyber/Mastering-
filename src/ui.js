@@ -194,7 +194,12 @@ export function ask({ title, value = null, okText = 'OK', text = '', cancelText 
 }
 
 /** Sparar text som fil: i appen via Androids dela-meny (och i Dokument/Masterlab), i webbläsaren som nedladdning. */
-export async function saveFile(name, data, mime, { isNative, Filesystem, Directory, Encoding, Share }) {
+let lastSaved = null;
+/** Namnet och mappen som den senaste saveFile() sparade i (Android kan lägga till (1) om namnet fanns). */
+export const lastSavedFile = () => lastSaved;
+
+export async function saveFile(name, data, mime, { isNative, Filesystem, Directory, Encoding, Share, FolderSave, folder }) {
+  lastSaved = { name, folder: null };
   if (!isNative) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([data], { type: mime }));
@@ -221,6 +226,16 @@ export async function saveFile(name, data, mime, { isNative, Filesystem, Directo
     }
     return Filesystem.getUri({ path, directory });
   };
+  // Vald mapp: skriv först en tillfällig fil och låt Android kopiera den till mappen (ingen delningsmeny)
+  if (folder?.uri && FolderSave) {
+    const tmp = await write(Directory.Cache, name);
+    const source = tmp?.uri || (await Filesystem.getUri({ path: name, directory: Directory.Cache })).uri;
+    try {
+      const r = await FolderSave.copyToFolder({ folder: folder.uri, source, name, mime });
+      lastSaved = { name: r?.name || name, folder: folder.name || '' };
+    } finally { try { await Filesystem.deleteFile({ path: name, directory: Directory.Cache }); } catch { /* */ } }
+    return 'folder';
+  }
   let res;
   try { res = await write(Directory.Documents, `Masterlab/${name}`); } catch { res = await write(Directory.Cache, name); }
   const uri = res?.uri || (await Filesystem.getUri({ path: name, directory: Directory.Cache })).uri;

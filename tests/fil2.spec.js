@@ -131,9 +131,9 @@ test('Mätare i grafen och Rendera: ändringar hörs direkt, export kräver fär
   await page.waitForTimeout(1500); // inget renderas av sig självt
   await expect(page.locator('#f-render-top')).toHaveClass(/primary/);
   await page.locator('#f-exportbtn').click();
-  await expect(page.locator('#f-export')).toHaveCount(0);
+  await expect(page.locator('dialog[open] #f-export')).toHaveCount(0);
   await page.locator('#f-render-exp').click();
-  await expect(page.locator('#f-export')).toBeVisible({ timeout: 60000 });
+  await expect(page.locator('dialog[open] #f-export')).toBeVisible({ timeout: 60000 });
 });
 
 test('spelaren: vågform, spela/paus, stopp och spola genom att trycka på vågen', async ({ page }) => {
@@ -464,4 +464,36 @@ test('A (originalet): alla reglage är avstängda och visas så, med synlig list
   await page.locator('#f-to-b').click();
   await expect(page.locator('#f-abnote')).toBeHidden();
   expect(await sl.evaluate((e, f) => getComputedStyle(eval(f)(e)).pointerEvents, top.toString())).not.toBe('none');
+});
+
+test('export: filnamnet föreslås med presetens namn, kan döpas om, och mapp kan väljas och tas bort', async ({ page }) => {
+  await page.goto('/?sim=1&view=fil');
+  await loadSong(page, 'Home of Almost.wav', wav(2));
+  // välj en preset → förslaget innehåller presetens namn
+  await page.locator('#f-preset').click();
+  await page.locator('dialog[open] [role=option][data-value="varm-lim"]').click();
+  await page.waitForTimeout(300);
+  await page.locator('#f-render-top').click();
+  await expect(page.locator('#f-render-top')).toBeEnabled({ timeout: 60000 });
+  await page.waitForTimeout(500);
+  await page.locator('#f-exportbtn').click();
+  const name = page.locator('dialog[open] #f-exname');
+  await expect(name).toHaveValue('Home of Almost - Varm lim 24bit 44k');
+  // döp om och exportera: nedladdningen får det nya namnet (förbjudna tecken rensas)
+  await name.fill('Home of Almost: reggae/dub');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('dialog[open] #f-export').click()]);
+  expect(dl.suggestedFilename()).toBe('Home of Almost reggae dub.wav');
+  // byte av bitdjup behåller det man skrivit
+  await page.locator('[data-bits="16"]').click();
+  await expect(page.locator('dialog[open] #f-exname')).toHaveValue('Home of Almost: reggae/dub');
+  // mapp: välj, visa, byt knapptext, ta bort
+  await expect(page.locator('dialog[open] #f-exfname')).toContainText('Ingen mapp vald');
+  await page.locator('dialog[open] #f-pickfolder').click();
+  await expect(page.locator('dialog[open] #f-exfname')).toContainText('Music/Masters');
+  await expect(page.locator('dialog[open] #f-pickfolder')).toHaveText('Byt mapp');
+  await expect(page.locator('dialog[open] #f-export')).toHaveText('Spara i mappen');
+  await expect(page.locator('dialog[open] #f-share')).toBeVisible();
+  await page.locator('dialog[open] #f-clearfolder').click();
+  await expect(page.locator('dialog[open] #f-exfname')).toContainText('Ingen mapp vald');
+  await expect(page.locator('dialog[open] #f-export')).toHaveText('Exportera WAV');
 });

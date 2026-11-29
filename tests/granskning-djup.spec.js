@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { block } from './helpers.js';
 import { wav, loadSong } from './filhelp.js';
 // .pv = valt namn i en väljare (kan vara ett eget, hur långt som helst) – kortas medvetet med … och räknas inte som fel.
+// Textfält (t.ex. filnamnet i exporten) scrollar sin text medvetet och räknas inte heller.
 // Djupgranskning: varje block, varje flik i panelen, grafens lägen, Fil-lägena och arken – på 320, 360 och 412 px
 // med ett brett typsnitt. Letar efter: knappar som täcks av något annat (träfftest mitt på knappen), text som
 // klipps, saker utanför skärmen, överlapp och att sidan scrollar (layout B ska aldrig scrolla).
@@ -21,7 +22,7 @@ const AUDIT = () => {
     return { x0, y0, x1: Math.min(x1, innerWidth), y1: Math.min(y1, innerHeight) };
   };
   root.querySelectorAll('*').forEach((e) => {
-    if (!vis(e) || e.closest('svg') || e.matches('.trunc, .pv') || (!dlg && e.closest('dialog'))) return;
+    if (!vis(e) || e.closest('svg') || e.matches('.trunc, .pv, input[type=text]') || (!dlg && e.closest('dialog'))) return;
     const cs = getComputedStyle(e), r = e.getBoundingClientRect();
     if (e.children.length === 0 && e.scrollWidth > e.clientWidth + 1 && ['ellipsis', 'clip'].includes(cs.textOverflow) || (cs.overflow === 'hidden' && e.scrollWidth > e.clientWidth + 1 && e.textContent.trim() && !e.matches('.stop,.scrbox,.spwrap,.grt,.lvt,.tr,.vtrack,.vrow,.bbar,.fmt,.plist'))) out.push(`KLIPPT: ${e.tagName}.${e.className} "${txt(e)}" (${e.scrollWidth}>${e.clientWidth})`);
     if (r.right > innerWidth + 1 || r.left < -1) out.push(`UTANFÖR: ${e.tagName}.${e.className} "${txt(e)}"`);

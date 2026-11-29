@@ -224,6 +224,11 @@ export const HELP = {
       <h3>Exportera</h3>
       <p>24 eller 16 bit, 44,1 eller 48 kHz, med dither. Kontrollen visar om true peak är under taket, om originalet redan är
       klippt och om låten håller i mono.</p>
+      <p><b>Filnamn:</b> föreslås som "Låt - Preset 24bit 44k" så att du kan skilja versionerna åt (varm, reggae …) när du lyssnar
+      på annat håll. Skriv över det du vill; ogiltiga tecken tas bort och .wav läggs till. <b>Mapp:</b> tryck <b>Välj mapp</b> och
+      peka ut en mapp i telefonen (t.ex. Musik/Masters) – den blir standardmapp och filerna sparas direkt dit utan dela-meny.
+      <b>Byt mapp</b> väljer en ny, <b>✕</b> tar bort valet. <b>Dela…</b> öppnar Androids dela-meny för just den filen.
+      Finns namnet redan lägger Android till (1).</p>
       <h3>Live och Fil samtidigt</h3>
       <p>Medan Fil spelar pausas Live-mastringen och 🎚️ i rubriken är spärrad (grå) – annars skulle låten mastras två gånger,
       en gång i Fil och en gång av Live-effekten, och låta förvrängd. 🎧 (hörlurskorrigeringen) ligger kvar. Pausar du låten släpps spärren.</p>

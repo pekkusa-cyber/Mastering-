@@ -1005,3 +1005,14 @@ nav.vmenu button.sel { background: var(--accent-soft); color: #e6fff8; }
 #app:has(#f-ab[aria-pressed="false"]) .spanel:not(.fmode) > .abnote { display: flex; }
 #app:has(#f-ab[aria-pressed="false"]) .spanel:not(.fmode) > :not(.abnote):not(.bandrow) { opacity: .38; filter: grayscale(1); pointer-events: none; user-select: none; }
 #app:has(#f-ab[aria-pressed="false"]) .spanel:not(.fmode) .bandrow .chip { pointer-events: auto; }
+
+/* Exportrutan: filnamn och mapp */
+.exname { display: flex; flex-direction: column; gap: 4px; margin: 12px 0 8px; font-size: 12.5px; color: var(--dim); }
+.exname .exrow { display: flex; align-items: center; gap: 6px; }
+.exname input { flex: 1; min-width: 0; height: 42px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--glass-line); background: rgba(0,0,0,.35); color: var(--text); font: inherit; font-size: 15px; }
+.exname input:focus { outline: none; border-color: var(--accent-line); }
+.exname i { font-style: normal; color: var(--dim); font-size: 14px; }
+.exfolder { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 6px 0 12px; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--glass-line); background: rgba(255,255,255,.04); font-size: 12.5px; color: var(--dim); }
+.exfolder b { flex: 1 1 100%; color: var(--text); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.exfolder .exbtns { display: flex; gap: 6px; margin-left: auto; }
+.exportsheet .btn.wide + .btn.wide { margin-top: 8px; }

@@ -12,6 +12,7 @@ class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(LiveDspPlugin::class.java)
         registerPlugin(AppUpdatePlugin::class.java)
+        registerPlugin(FolderSavePlugin::class.java)
         super.onCreate(savedInstanceState)
         handlePanel(intent)
     }
