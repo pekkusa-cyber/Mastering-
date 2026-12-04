@@ -527,17 +527,26 @@ export function areaRange(area, p = null) {
   return [20, 20000];
 }
 
-/** 31 tersband (dB) som gör att bara området hörs (mode 'solo') eller att området tas bort ('mute'). */
+/**
+ * 31 tersband (dB) som gör att bara området hörs (mode 'solo') eller att området tas bort ('mute').
+ * Varje tersband sänks i proportion till hur mycket av det som ligger utanför (solo) eller innanför (mute) området.
+ * Det gör kurvan mjuk: flyttar man ett bands frekvens eller bredd lite ändras gränsbanden gradvis, så man hör ändringen
+ * (förut hoppade den bara när en gräns passerade ett helt tersband, och då hördes ingenting däremellan).
+ */
 export function listenCurve(area, mode, p = null) {
   if (!area || !mode) return null;
   const [lo, hi] = areaRange(area, p);
-  let inside = THIRD_OCTAVE_CENTERS.map((c) => c >= lo / 2 ** (1 / 6) && c <= hi * 2 ** (1 / 6));
-  if (!inside.some(Boolean)) { // smalt område mellan två mitter: ta närmaste
+  const w = 1 / 3; // ett tersband är en tredjedels oktav brett
+  const l0 = lo <= 20.5 ? -Infinity : Math.log2(lo), l1 = hi >= 19000 ? Infinity : Math.log2(hi); // yttersta områdena sträcker sig över hela kanten
+  let frac = THIRD_OCTAVE_CENTERS.map((c) => { const a = Math.log2(c) - w / 2; return Math.max(0, Math.min(l1, a + w) - Math.max(l0, a)) / w; });
+  let m = Math.max(...frac);
+  if (m === 0) { // område utanför alla band: ta närmaste
     const mid = Math.sqrt(lo * hi);
     const k = THIRD_OCTAVE_CENTERS.reduce((best, c, j) => (Math.abs(Math.log(c / mid)) < Math.abs(Math.log(THIRD_OCTAVE_CENTERS[best] / mid)) ? j : best), 0);
-    inside = THIRD_OCTAVE_CENTERS.map((_, j) => j === k);
+    frac = THIRD_OCTAVE_CENTERS.map((_, j) => (j === k ? 1 : 0)); m = 1;
   }
-  return inside.map((x) => ((mode === 'solo') === x ? 0 : AREA_DB));
+  if (m < 1) frac = frac.map((f) => f / m); // smalare än ett band: det starkaste bandet hörs fullt och grannarna i takt med att området flyttas
+  return frac.map((f) => Math.round(AREA_DB * (mode === 'solo' ? 1 - f : f) * 100) / 100 + 0);
 }
 
 /** Lägger lyssningskurvan på det som skickas till motorn. */

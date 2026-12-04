@@ -559,3 +559,19 @@ test('Importera flera inställningar samtidigt: alla hamnar i Mina inställninga
   await block(page, 'quick');
   await expect(page.locator('#f-deEss')).toHaveValue('40');
 });
+
+test('solo på ett EQ 2-band följer frekvensen och bredden när du ändrar dem (Låt)', async ({ page }) => {
+  await page.goto('/?sim=1&view=fil');
+  await loadSong(page, 'a.wav');
+  await block(page, 'eq2');
+  await page.locator('[data-feq2="2"]').click(); // Mitt
+  await page.locator('[data-fasolo="peq:2"]').click();
+  const range = () => page.evaluate(() => window.__filMonitor?.listen);
+  const first = await range();
+  expect(first?.mode).toBe('solo');
+  await setRange(page.locator('#f-peq-2-freq'), 1600);
+  await expect.poll(async () => (await range()).lo).toBeGreaterThan(first.lo * 1.3);
+  const moved = await range();
+  await setRange(page.locator('#f-peq-2-q'), 4);
+  await expect.poll(async () => { const r = await range(); return r.hi / r.lo; }).toBeLessThan(moved.hi / moved.lo * 0.7);
+});

@@ -33,8 +33,11 @@ test('solo/mute per EQ-band: S på 250–500 Hz i EQ 1 släpper bara fram det om
   await block(page, 'eq1');
   await page.locator('[data-asolo="preEq:3"]').click();
   await expect(page.getByTestId('listenbar')).toContainText('250–500');
-  await expect.poll(async () => (await params(page)).post31[14]).toBe(0); // 500 Hz
-  expect((await params(page)).post31[3]).toBe(-24); // 40 Hz
+  await expect.poll(async () => (await params(page)).post31[13]).toBe(0); // 400 Hz: helt inne
+  const p = await params(page);
+  expect(p.post31[12]).toBe(0); // 315 Hz: helt inne
+  expect(p.post31[14]).toBeGreaterThan(-13); expect(p.post31[14]).toBeLessThan(0); // 500 Hz: gränsen ligger mitt i bandet – hörs till hälften
+  expect(p.post31[3]).toBe(-24); // 40 Hz
 });
 
 test('solo på en fader i Mixern', async ({ page }) => {
@@ -315,4 +318,15 @@ test('Hela låten flyttar alla band lika mycket och behåller skillnaderna; ett 
   const all = (await params(page)).mbc.map((b) => b.ratio);
   all.forEach((x, i) => expect(x).toBeCloseTo(kick[i] + 1, 1)); // alla +1, skillnaderna kvar
   expect(all[0]).toBeGreaterThan(all[1]);
+});
+
+test('solo på ett EQ 2-band: en liten ändring av frekvensen hörs (mjuk solo, inte hopp vid hela tersband)', async ({ page }) => {
+  await page.goto('/?sim=1');
+  await block(page, 'eq2');
+  await page.locator('[data-eqband="2"]').click(); // Mitt
+  await page.locator('[data-asolo="peq:2"]').click();
+  const curve = async () => (await params(page)).post31.join(',');
+  const before = await curve();
+  await setRange(page.locator('#p-peq-2-freq'), 1080); // bara ~7 % – långt under ett tersband
+  await expect.poll(curve).not.toBe(before);
 });

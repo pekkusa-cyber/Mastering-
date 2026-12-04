@@ -146,6 +146,7 @@ function sendMonitor() {
   if (!realtime) return;
   const listen = F.listen ? { ...F.listen, ...(([lo, hi]) => ({ lo, hi }))(areaOf(F.listen.area)) } : null;
   player.setMonitor({ listen, mono: F.mono, sim: F.sim, delta: F.delta ? 'deEss' : null });
+  if (typeof window !== 'undefined') window.__filMonitor = { listen, mono: F.mono, sim: F.sim }; // testerna läser det
   updateAbNote();
 }
 
@@ -224,6 +225,7 @@ function paramsChanged({ now = false } = {}) {
   F.params = sanitizeFile(F.params);
   F.rev = (F.rev || 0) + 1;
   if (realtime) playParams(heard(), F.result?.drive ?? 0);
+  if (F.listen) sendMonitor(); // solo/mute följer bandets frekvens och bredd när de ändras
   persist();
   const u = typeof document !== 'undefined' && document.querySelector('#f-undo');
   if (u) u.disabled = !F.undo.length;

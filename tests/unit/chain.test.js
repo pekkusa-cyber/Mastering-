@@ -271,3 +271,23 @@ test('tak-skydd: Ut och limiterns Lyft efter limitern sänker tröskeln, så att
   // limitern av (ratio 1) rörs inte
   assert.equal(toNative({ ...neutral(), outputGain: 6, limiter: { ...neutral().limiter, ratio: 1, threshold: 0 } }).limiter.threshold, 0);
 });
+
+test('områdeslyssning är mjuk: en liten ändring av frekvens eller bredd ändrar det man hör (förut hoppade den bara vid hela tersband)', () => {
+  const at = (freq, q = 1) => listenCurve('peq:2', 'solo', { peq: [{}, {}, { freq, gain: 0, q }] });
+  const a = at(1000), b = at(1040), c = at(1100);
+  assert.notDeepEqual(a, b, '1000 → 1040 Hz måste höras');
+  assert.notDeepEqual(b, c);
+  // jämnt: ett litet steg ger en liten skillnad, aldrig ett hopp på mer än ett halvt bands steg
+  let worst = 0; for (let i = 0; i < a.length; i++) worst = Math.max(worst, Math.abs(a[i] - b[i]));
+  assert.ok(worst < 12, `för stort hopp (${worst} dB) för ett litet steg`);
+  assert.notDeepEqual(at(1000, 1), at(1000, 1.15), 'Q ändrar bredden');
+  // frekvensen flyttas stegvis uppåt: gränsbandets nivå ändras monotont
+  const idx = THIRD_OCTAVE_CENTERS.indexOf(1250); let prev = -Infinity;
+  for (const f of [1000, 1100, 1250, 1400, 1600]) { const v = at(f)[idx]; assert.ok(v >= prev - 1e-9, `${f} Hz: ${v} < ${prev}`); prev = v; }
+  // solo och mute är varandras motsats: tillsammans alltid −24 dB per band, hela kurvan inom −24…0
+  const solo = at(1500), mute = listenCurve('peq:2', 'mute', { peq: [{}, {}, { freq: 1500, gain: 0, q: 1 }] });
+  solo.forEach((g, i) => { assert.ok(g >= -24 && g <= 0); assert.ok(Math.abs(g + mute[i] + 24) < 0.02 || Math.abs(g + mute[i]) < 0.02, `band ${i}: ${g} + ${mute[i]}`); });
+  // yttersta områdena (hylla under/över) sträcker sig över hela kanten
+  const low = listenCurve('mbc:0', 'solo');
+  assert.equal(low[0], 0); assert.equal(low[THIRD_OCTAVE_CENTERS.indexOf(63)], 0);
+});
