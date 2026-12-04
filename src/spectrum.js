@@ -22,7 +22,7 @@ export const bandName = (i) => `${fLabel(BAND_EDGES[i])}–${fLabel(BAND_EDGES[i
  * series: { main?: { label, bands }, ref?: { label, bands }, orig?: { label, bands } }.
  * Svarar SVG + legend. Tryck på ett band visar värdena (data-band).
  */
-export function spectrumSvg(series, { id = 'spec', title = 'Spektrum' } = {}) {
+export function spectrumSvg(series, { id = 'spec', title = 'Spektrum', fill = false } = {}) {
   const n = BAND_CENTERS.length;
   const bw = (W - PAD_L - PAD_R) / n;
   const y = (v) => PAD_T + ((Y_MAX - Math.max(Y_MIN, Math.min(Y_MAX, v))) / (Y_MAX - Y_MIN)) * (H - PAD_T - PAD_B);
@@ -30,22 +30,23 @@ export function spectrumSvg(series, { id = 'spec', title = 'Spektrum' } = {}) {
   const norm = {};
   for (const k of ['main', 'ref', 'orig']) norm[k] = series[k] ? normalize(series[k].bands) : null;
 
-  const grid = [12, 0, -12, -24].map((v) => `<line x1="${PAD_L}" x2="${W - PAD_R}" y1="${y(v)}" y2="${y(v)}" class="grid${v === 0 ? ' zero' : ''}"/><text x="${PAD_L - 4}" y="${y(v) + 3}" class="ax" text-anchor="end">${v > 0 ? '+' : ''}${v}</text>`).join('');
-  const ticks = [100, 1000, 10000].map((f) => {
-    const i = BAND_CENTERS.findIndex((c) => c >= f * 0.9);
-    return `<text x="${x(i) + bw / 2}" y="${H - 6}" class="ax" text-anchor="middle">${fLabel(f)}</text>`;
-  }).join('');
+  const dbs = [12, 0, -12, -24];
+  const grid = dbs.map((v) => `<line x1="${PAD_L}" x2="${W - PAD_R}" y1="${y(v)}" y2="${y(v)}" class="grid${v === 0 ? ' zero' : ''}"/>${fill ? '' : `<text x="${PAD_L - 4}" y="${y(v) + 3}" class="ax" text-anchor="end">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}</text>`}`).join('');
+  const tickF = fill ? [100, 200, 500, 1000, 2000, 5000, 10000] : [50, 100, 200, 500, 1000, 2000, 5000, 10000];
+  const tickI = tickF.map((f) => ({ f, i: BAND_CENTERS.findIndex((c) => c >= f * 0.9) }));
+  const ticks = tickI.map(({ f, i }) => `<line x1="${x(i) + bw / 2}" x2="${x(i) + bw / 2}" y1="${PAD_T}" y2="${H - PAD_B}" class="vgrid"/>${fill ? '' : `<text x="${x(i) + bw / 2}" y="${H - 6}" class="ax" text-anchor="middle">${fLabel(f)}</text>`}`).join('');
+  const axisHtml = fill ? `<div class="eqaxis" aria-hidden="true">${tickI.map(({ f, i }) => `<span class="axhz" style="left:${(((x(i) + bw / 2) / W) * 100).toFixed(2)}%">${fLabel(f)}</span>`).join('')}${dbs.map((v) => `<span class="axdb" style="top:${((y(v) / H) * 100).toFixed(2)}%">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}</span>`).join('')}</div>` : '';
   const zero = y(0);
   const bars = norm.main ? norm.main.map((v, i) => {
     const top = Math.min(y(v), zero), h = Math.max(1, Math.abs(y(v) - zero));
     return `<rect x="${x(i) + 1}" y="${top}" width="${Math.max(1, bw - 2)}" height="${h}" rx="2" fill="${SERIES_COLORS.main}"/>`;
   }).join('') : '';
-  const line = (k, dash) => (norm[k] ? `<polyline fill="none" stroke="${SERIES_COLORS[k]}" stroke-width="2" ${dash ? 'stroke-dasharray="4 3"' : ''} points="${norm[k].map((v, i) => `${x(i) + bw / 2},${y(v)}`).join(' ')}"/>` : '');
+  const line = (k, dash) => (norm[k] ? `<polyline fill="none" stroke="${SERIES_COLORS[k]}" stroke-width="2" vector-effect="non-scaling-stroke" ${dash ? 'stroke-dasharray="4 3"' : ''} points="${norm[k].map((v, i) => `${x(i) + bw / 2},${y(v)}`).join(' ')}"/>` : '');
   const hits = Array.from({ length: n }, (_, i) => `<rect class="hit" data-band="${i}" x="${x(i)}" y="${PAD_T}" width="${bw}" height="${H - PAD_T - PAD_B}"/>`).join('');
   const legend = ['main', 'ref', 'orig'].filter((k) => series[k]).map((k) => `<span class="lg"><i class="sw sw-${k}" style="--c:${SERIES_COLORS[k]}"></i>${esc(series[k].label)}</span>`).join('');
-  return `<div class="spec" data-spec="${esc(id)}">
+  return `<div class="spec${fill ? ' fill' : ''}" data-spec="${esc(id)}">
     <div class="legend">${legend}</div>
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">${grid}${ticks}${bars}${line('orig', true)}${line('ref', false)}${hits}</svg>
+    <div class="specbox"><svg viewBox="0 0 ${W} ${H}"${fill ? ' preserveAspectRatio="none"' : ''} role="img" aria-label="${esc(title)}">${grid}${ticks}${bars}${line('orig', true)}${line('ref', false)}${hits}</svg>${axisHtml}</div>
     <p class="hint small spec-read" aria-live="polite">Tryck på ett band för att se värdena.</p>
   </div>`;
 }

@@ -7,9 +7,10 @@ import { ui, app } from '../state.js';
 import { save, load } from '../store.js';
 import { BUILTIN_PRESETS, EQ_CUTOFFS, MBC_CUTOFFS, MBC_NAMES, RANGES, PEQ_BANDS, MODULES, bandLabel, areaRange, moduleActive, presetEffects } from '../chain.js';
 import { FILE_RANGES, FILE_STAGES, MATCH_FREQS, TARGETS, applyFileEnables, fileCharacter, masterChecks, fileNeutral, liveToFile, sanitizeFile, exportFileSettings, parseFileSettings } from '../master.js';
-import { compareProfiles, matchEqCurve, profileFromChannels, toFileMatchEq } from '../analysis.js';
+import { compareProfiles, matchEqCurve, profileFromChannels, toFileMatchEq, BAND_EDGES } from '../analysis.js';
+import { spectrumEqSvg, eqAxisHtml } from '../viz.js';
 import { currentRef, selectRef } from '../refs.js';
-import { ask, bindPicker, bindSliders, esc, fmtDb, getPath, infoBtn, picker, saveFile, lastSavedFile, saveAs, setPath, sheet, slider, soloBtn, split, toggle, vfader } from '../ui.js';
+import { ask, bindPicker, bindSliders, esc, fmtDb, getPath, infoBtn, picker, saveFile, lastSavedFile, saveAs, eqTipText, showEqTip, setPath, sheet, slider, soloBtn, split, toggle, vfader } from '../ui.js';
 import { spectrumSvg, bindSpectrum } from '../spectrum.js';
 import { decodeFile, mmss, resample } from '../audio.js';
 import { AbPlayer, RealtimePlayer, renderInWorker } from '../filemaster.js';
@@ -500,6 +501,15 @@ function meterPart() {
     return `<div class="fmb ${kind}${hot ? ' hot' : ''}" title="${hot ? `Mer än ca ${LIMIT[n]} dB – mer än en mastring brukar` : ''}"><b>${kind === 'gr' ? (v > 0.05 ? `−${v.toFixed(1)}` : '0.0') : Number.isFinite(v) ? v.toFixed(1) : '–'}</b><div class="fmt"><em style="height:${h.toFixed(0)}%"></em></div><span>${n}</span></div>`;
   }).join('')}</div><small class="fmnote">${live ? 'just nu (utjämnat ~1 s)' : 'snitt under låten (senaste renderingen)'} · röd = mer än proffsens riktvärde</small>`;
 }
+/** EQ-grafen i Låt (som i Live): spektrum av låten + kurvan för det EQ-block som är valt, med Hz- och dB-axel. */
+function eqGraphHtml() {
+  const b = fBlock(), p = heard(), zero = (a) => a.map((x) => ({ ...x, gain: 0 }));
+  const shown = b === 'eq1' ? { ...p, postEq: zero(p.postEq), peq: zero(p.peq) } : b === 'eq2' ? { ...p, preEq: zero(p.preEq) } : p;
+  const handles = b === 'eq2' && F.eqView2 !== 'graphic' ? p.peq.map((x, i) => ({ f: x.freq, gain: x.gain, sel: i === F.eqSel, off: !en('peq') || !en(`peq${i}`) })) : [];
+  return `<div class="scrbox eqgraph" data-screen="fil-eq">${spectrumEqSvg({ bands: F.profile?.bands, edges: BAND_EDGES, p: shown, handles, H: 240, W: 380 })}${eqAxisHtml()}</div>`;
+}
+const refreshEqGraph = () => { const el = document.getElementById('feq'); if (el) el.innerHTML = eqGraphHtml(); };
+
 function filTop() {
   if (!F.input) {
     if (F.restoringName) return `<div class="lbl"><b>Fil</b></div><div class="ovw"><p class="hint" data-testid="restoring">Öppnar senaste låten: ${esc(F.restoringName)}…</p></div>`;
@@ -518,16 +528,17 @@ function filTop() {
     const series = { orig: { label: 'Original', bands: F.profile.bands } };
     if (r) series.main = { label: 'Mastrad', bands: r.profile.bands };
     if (ref) series.ref = { label: ref.name, bands: ref.profile.bands };
-    graph = `<div class="fgbox fspec" id="fspec">${spectrumSvg(series, { id: 'file', title: 'Spektrum för filen' })}</div>`;
+    graph = `<div class="fgbox fspec" id="fspec">${spectrumSvg(series, { id: 'file', title: 'Spektrum för filen', fill: true })}</div>`;
   } else if (g === 'meter') graph = `<div class="fgbox" id="fmeter">${meterPart()}</div>`;
+  else if (g === 'eq') graph = `<div class="fgbox feq" id="feq">${eqGraphHtml()}</div>`;
   else {
     graph = `<div class="wave" id="f-wave" role="slider" aria-label="Position" aria-valuemin="0" aria-valuemax="${dur.toFixed(1)}" aria-valuenow="${pos.toFixed(1)}" style="--pos:${((pos / dur) * 100).toFixed(2)}%">
       <svg viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true">${waveSvg()}</svg>${loop}<i class="head"></i></div>`;
   }
-  const sw = `<div class="gsw" role="tablist">${[['wave', 'Våg'], ['spec', 'Spektrum'], ['meter', 'Mätare']].map(([k, l]) => `<button class="${g === k ? 'on' : ''}" data-fgraph="${k}">${l}</button>`).join('')}</div>`;
+  const sw = `<div class="gsw" role="tablist">${[['wave', 'Våg'], ['eq', 'EQ'], ['spec', 'Spektrum'], ['meter', 'Mätare']].map(([k, l]) => `<button class="${g === k ? 'on' : ''}" data-fgraph="${k}">${l}</button>`).join('')}</div>`;
   const tags = [F.solo ? `Solo: ${SOLO_NAME[F.solo] || F.solo}` : '', F.listen ? `${F.listen.mode === 'solo' ? 'Bara' : 'Utan'} ${AREA_NAME(F.listen.area)}` : '', F.delta ? 'Δ S-ljud' : '',
     F.mono ? 'Mono' : '', F.sim !== 'normal' ? `Som ${F.sim}` : ''].filter(Boolean);
-  return `<div class="lbl">${sw}<span class="grow"></span>${r ? `<span class="nowrap">${r.metrics.integrated.toFixed(1)} LUFS · ${fmtDb(r.metrics.truePeak)} dBTP</span>` : ''}</div>
+  return `<div class="lbl">${sw}<span class="grow"></span>${r ? `<span class="nowrap">${r.metrics.integrated.toFixed(1)} LUFS<span class="tpx"> · ${fmtDb(r.metrics.truePeak)} dBTP</span></span>` : ''}</div>
     <div class="ovw fplayer"><section class="card" id="player">${graph}
       ${tags.length ? `<div class="ftags" data-testid="listenbar"><span>${esc(tags.join(' · '))}</span><button id="f-listen-off" aria-label="Avsluta lyssningsläge">✕</button></div>` : ''}
       <div class="row transport">
@@ -631,6 +642,12 @@ export function filView() {
   }
   if (!F.input && !restoring) restore();
   const b = fBlock();
+  // Som i Live följer grafen blocket: i EQ 1/EQ 2 visas EQ-kurvan i stället för vågen, och vågen kommer tillbaka när man lämnar EQ
+  if (F.lastBlock !== b) {
+    const isEq = b === 'eq1' || b === 'eq2';
+    if (isEq && F.graph === 'wave') { F.graph = 'eq'; F.autoEq = true; } else if (!isEq && F.autoEq && F.graph === 'eq') { F.graph = 'wave'; F.autoEq = false; }
+    F.lastBlock = b;
+  }
   const top = filTop();
   if (F.mode !== 'blocks') {
     const view = { assist: assistView, compare: compareView, album: albumView }[F.mode]();
@@ -1067,7 +1084,7 @@ export function bindFil(root) {
     });
   }
   bindSliders(root, (kind, key, v) => {
-    if (kind === 'fpath') { pushUndo(); setPath(F.params, key, v); F.versionId = ''; paramsChanged(); }
+    if (kind === 'fpath') { pushUndo(); setPath(F.params, key, v); F.versionId = ''; paramsChanged(); if (eqTipText(key, F.params)) { showEqTip(eqTipText(key, F.params)); refreshEqGraph(); } }
     if (kind === 'fmbcall') {
       // Hela låten: flytta alla band lika mycket från där de är (skillnaderna behålls)
       pushUndo();
@@ -1097,7 +1114,7 @@ export function bindFil(root) {
   root.querySelectorAll('[data-feq2]').forEach((b) => { b.onclick = () => { if (b.dataset.feq2 === 'graphic') F.eqView2 = 'graphic'; else { F.eqView2 = 'peq'; F.eqSel = Number(b.dataset.feq2); } app.render(); }; });
   root.querySelectorAll('[data-fcomp]').forEach((b) => { b.onclick = () => { F.compSel = b.dataset.fcomp === 'all' ? 'all' : Number(b.dataset.fcomp); app.render(); }; });
   root.querySelectorAll('[data-ffarg]').forEach((b) => { b.onclick = () => { F.fargSel = b.dataset.ffarg; app.render(); }; });
-  root.querySelectorAll('[data-fgraph]').forEach((b) => { b.onclick = () => { F.graph = b.dataset.fgraph; app.render(); }; });
+  root.querySelectorAll('[data-fgraph]').forEach((b) => { b.onclick = () => { F.graph = b.dataset.fgraph; F.autoEq = false; app.render(); }; });
   (root.querySelector('#f-reset-all') || {}).onclick = () => { pushUndo(); F.params = presetFileParams(); F.enabled = {}; app.render(); paramsChanged(); };
   (root.querySelector('#f-flat') || {}).onclick = () => { pushUndo(); F.params = sanitizeFile({ ...fileNeutral(), target: F.params.target }); F.presetId = ''; app.render(); paramsChanged(); };
   (root.querySelector('#f-all-on') || {}).onclick = () => { pushUndo(); F.enabled = {}; app.render(); paramsChanged(); };

@@ -9,6 +9,10 @@ export const HELP = {
       <h3>Samma upplägg i hela appen</h3>
       <p>Skärmen är delad i två fasta halvor och scrollar aldrig: <b>grafen överst</b> visar alltid det du arbetar med,
       under grafen ligger ett <b>ark</b> med <b>blockraden</b> överst (flödet i ljudets ordning, från vänster till höger) och <b>panelen</b> med reglagen för valt block under den. Dra i <b>handtaget</b> överst på arket för att ändra höjden: <b>nere</b> (bara blockraden och en stor graf), <b>halv</b> och <b>uppdraget</b> (grafen gömd, hela höjden åt reglagen). Tryck på handtaget för att växla halv ⇄ uppdraget.
+      <b>Egen höjd:</b> släpp handtaget var du vill – grafen behåller den höjden i alla block och efter omstart. <b>Långtryck</b> på handtaget
+      (eller ⋯ › Automatisk grafhöjd) gör höjden automatisk igen: då krymper grafen precis så mycket att panelen ryms utan att något klipps.
+      <b>Smal rubrik:</b> rubriken har bara 🎧, 🎚️ och <b>⋯</b>. I ⋯-menyn finns Vyer, Inställningar, Hjälp och vyns åtgärder (i Låt: Exportera,
+      Huvudpreset, Auto, Ångra; i Live: Hantera presets, Ångra). <b>Smal rubrik</b> längst ner i menyn växlar tillbaka till alla knappar.
       Tryck på ett block för att byta. Att dra i ett reglage byter aldrig flik.
       <b>Expandera:</b> tryck på blocket som redan är valt (eller på <b>⌃ Visa allt</b> på panelens överkant) – grafen och raderna
       under rubriken göms, bara A/B (Före/Efter i Live) blir kvar, och panelen får hela höjden. Tryck på blocket igen

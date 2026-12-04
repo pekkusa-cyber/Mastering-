@@ -9,10 +9,10 @@ import {
   applyMacros, bandLabel, deletePreset, exportPresets, importPresets, neutral, noMacros, renamePreset, sanitize,
   savePreset, toNative, PRESETS_VERSION,
 } from '../chain.js';
-import { ask, bindPicker, bindSliders, esc, fmtDb, getPath, infoBtn, picker, setPath, sheet, slider, saveFile, saveAs, soloBtn, split, toggle, vfader } from '../ui.js';
+import { ask, bindPicker, bindSliders, esc, fmtDb, getPath, infoBtn, picker, setPath, sheet, slider, saveFile, saveAs, soloBtn, eqTipText, showEqTip, split, toggle, vfader } from '../ui.js';
 import { gainComputer } from '../dsp/dynamics.js';
 import { compensation, estimate, withCompensation } from '../level.js';
-import { eqCurveSvg, compCurvesSvg, spectrumEqSvg, freqToX, xToFreq } from '../viz.js';
+import { eqCurveSvg, compCurvesSvg, spectrumEqSvg, freqToX, xToFreq, eqAxisHtml } from '../viz.js';
 import { BAND_EDGES } from '../analysis.js';
 import { BUILTIN_HEADPHONES, accuracy, appliedCurve, correctionFor, exactCurve, parseParametric, withLevelComp } from '../headphones.js';
 import { correctionGraphSvg } from '../viz.js';
@@ -314,7 +314,7 @@ function topPart(b = block()) {
     const zero = (a) => a.map((x) => ({ ...x, gain: 0 }));
     const shown = b === 'eq1' ? { ...p, postEq: zero(p.postEq), peq: zero(p.peq) } : b === 'eq2' ? { ...p, preEq: zero(p.preEq) } : p;
     const handles = b === 'eq2' && ui.eqView !== 'graphic' ? p.peq.map((x, i) => ({ f: x.freq, gain: x.gain, sel: i === eqSel(), off: !en('peq') || !en(`peq${i}`) })) : [];
-    g = `<div class="scrbox${handles.length ? ' edit' : ''}" data-screen="${b}">${spectrumEqSvg({ bands: ui.spectrum?.bands, edges: BAND_EDGES, p: shown, handles, H: 240, W: 380 })}</div>`;
+    g = `<div class="scrbox${handles.length ? ' edit' : ''}" data-screen="${b}">${spectrumEqSvg({ bands: ui.spectrum?.bands, edges: BAND_EDGES, p: shown, handles, H: 240, W: 380 })}${eqAxisHtml()}</div>`;
   } else if (b === 'comp') {
     const e = estimate(p);
     const sel = compSel(), m = p.mbc[sel], st = ui.status || {};
@@ -779,7 +779,7 @@ export function bindLive(root) {
   bindSubbar(root);
   bindTop(root);
   bindSliders(root, (kind, key, v) => {
-    if (kind === 'path') setShown(key, v);
+    if (kind === 'path') { setShown(key, v); showEqTip(eqTipText(key, shown())); }
     if (kind === 'mbcall') {
       // Hela låten: flytta alla band lika mycket från där de är (skillnaderna behålls)
       const rng = RANGES[(COMP_ROWS.find(([p]) => p === key) || [])[2]];

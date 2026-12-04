@@ -103,6 +103,20 @@ export const xToFreq = (x) => FMIN * (FMAX / FMIN) ** Math.max(0, Math.min(1, x)
  * de parametriska EQ-punkterna. Höjden H; EQ-skalan ±range dB.
  * handles: [{ f, gain, sel, off, label }]
  */
+/** Frekvenserna som står som etiketter på EQ-grafens axel. */
+export const EQ_TICKS = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
+const hzLabel = (f) => (f >= 1000 ? `${f / 1000}k` : String(f));
+/**
+ * Axel för EQ-grafen som HTML ovanpå svg-grafen (skarp text oavsett grafens höjd): Hz längs botten, dB längs vänsterkanten.
+ * Samma H och range som spectrumEqSvg.
+ */
+export function eqAxisHtml({ H = 240, range = 12 } = {}) {
+  const yPct = (v) => ((6 + ((range - v) / (2 * range)) * (H - 18)) / H) * 100;
+  const hz = EQ_TICKS.map((f) => `<span class="axhz" style="left:${(freqToX(f) * 100).toFixed(2)}%">${hzLabel(f)}</span>`).join('');
+  const db = [range, range / 2, 0, -range / 2, -range].map((v) => `<span class="axdb" style="top:${yPct(v).toFixed(2)}%">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}</span>`).join('');
+  return `<div class="eqaxis" aria-hidden="true">${hz}${db}</div>`;
+}
+
 export function spectrumEqSvg({ bands = null, edges = [], p, handles = [], H = 120, range = 12, W = 340 }) {
   const n = 120;
   const fs = Array.from({ length: n }, (_, i) => FMIN * (FMAX / FMIN) ** (i / (n - 1)));
@@ -121,7 +135,8 @@ export function spectrumEqSvg({ bands = null, edges = [], p, handles = [], H = 1
   const main = fs.map((f) => preF(f) + postF(f) + peqDb(p.peq, f));
   const pts = main.map((v, i) => `${x(fs[i]).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
   const grid = [range, 0, -range].map((v) => `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? C.zero : C.grid}" ${v === 0 ? '' : 'stroke-dasharray="2 4"'}/>`).join('');
-  const ticks = [100, 1000, 10000].map((f) => `<text x="${x(f)}" y="${H - 2}" class="ax" text-anchor="middle">${f >= 1000 ? `${f / 1000}k` : f}</text>`).join('');
+  // lodräta hjälplinjer vid de frekvenser som står som etiketter under grafen (eqAxisHtml)
+  const ticks = EQ_TICKS.map((f) => `<line x1="${x(f).toFixed(1)}" x2="${x(f).toFixed(1)}" y1="6" y2="${H - 12}" stroke="${C.grid}" stroke-opacity=".6" stroke-dasharray="1 5"/>`).join('');
   const hs = handles.map((h, i) => `<g class="hnd${h.sel ? ' sel' : ''}${h.off ? ' off' : ''}" data-h="${i}">
       <circle cx="${x(h.f).toFixed(1)}" cy="${y(h.gain).toFixed(1)}" r="${h.sel ? 11 : 8}"/>
       <text x="${x(h.f).toFixed(1)}" y="${(y(h.gain) + 3.5).toFixed(1)}" text-anchor="middle">${i + 1}</text></g>`).join('');

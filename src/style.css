@@ -1040,3 +1040,43 @@ nav.vmenu button.sel { background: var(--accent-soft); color: #e6fff8; }
 /* uppdraget: grafen borta, arket tar allt */
 .split.xpand > .stop { display: none; }
 #app.xpand .sheet2 { flex: 1 1 0; }
+
+/* ===== Smal rubrik (⋯): bara 🎧 🎚️ och ⋯ i rubriken, resten i menyn. Dolda knappar finns kvar i sidan. ===== */
+#tools { display: none; }
+#app.slim #tools { display: grid; }
+#app.slim .hbtns .info:not(#tools) { display: none; }
+#app:not(.slim) #vmenu .slim-only { display: none; }
+#app.slim #f-exportbtn, #app.slim #f-undo, #app.slim .subbar.fpreset, #app.slim #undo, #app.slim #p-menu { display: none; }
+#app.slim .subbar { margin-bottom: 6px; }
+nav.vmenu { max-height: calc(100dvh - var(--sat) - 70px); overflow-y: auto; }
+nav.vmenu button[data-act] { color: var(--dim); font-size: 14px; }
+
+/* ===== EQ-graf med axlar (Live och Låt) och värdeflagga ===== */
+.eqaxis { position: absolute; inset: 0; pointer-events: none; font-size: 10px; color: var(--dim); }
+.eqaxis .axhz { position: absolute; bottom: 2px; transform: translateX(-50%); text-shadow: 0 0 4px #0c0f12, 0 0 4px #0c0f12; }
+.eqaxis .axdb { position: absolute; left: 4px; transform: translateY(-50%); text-shadow: 0 0 4px #0c0f12, 0 0 4px #0c0f12; font-variant-numeric: tabular-nums; }
+.fgbox.feq { position: relative; flex: 1; min-height: 70px; overflow: hidden; border-radius: 14px; background: rgba(8,12,14,.6); }
+.fgbox.feq .scrbox { position: absolute; inset: 0; }
+.fgbox.feq .screen-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.eqtip { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 6; padding: 6px 14px; border-radius: 16px; background: rgba(16,24,26,.94); border: 1px solid var(--accent-line); color: #dffdf6;
+  font-size: 13px; font-weight: 600; white-space: nowrap; pointer-events: none; box-shadow: 0 6px 18px rgba(0,0,0,.5); font-variant-numeric: tabular-nums; }
+.eqtip[hidden] { display: none; }
+.eqtip { top: 36px; }
+.spec .vgrid { stroke: #2c3038; stroke-width: 1; stroke-dasharray: 1 5; opacity: .7; }
+.spec .ax { font-size: 10px; }
+/* Tydligare mätare: större siffror och etiketter, bredare staplar */
+.fmb { font-size: 12px; gap: 4px; }
+.fmb b { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fmb .fmt { width: 70%; max-width: 44px; margin: 0 auto; }
+.fmeters { gap: 4px; }
+.fmnote { font-size: 11px; }
+.fmb b { font-size: 14.5px; }
+@media (max-width: 400px) { .stop .lbl .tpx { display: none; } .fmb b { font-size: 13px; } .fmb { font-size: 11px; } }
+/* Spektrum i Låt fyller grafytan (sträcks), axlar som HTML */
+.spec .specbox { position: relative; }
+.fgbox.fspec { display: flex; flex-direction: column; }
+.fspec .spec.fill { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.fspec .spec.fill .specbox { flex: 1; min-height: 70px; }
+.fspec .spec.fill .specbox svg { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; }
+.fspec .spec.fill .spec-read { margin: 2px 0 0; }
+.fspec .spec.fill rect.hit.sel { fill: #ffffff22; }

@@ -6,6 +6,8 @@ export const ui = {
   mode: 'mixer',         // Live: 'mixer' | 'curve' | 'advanced'
   liveBlock: 'quick',    // Live: valt block (quick, eq, comp, limiter, out)
   sheet: 'half',         // bottenarkets höjd: 'peek' (bara blockraden) | 'half' | 'full' (grafen gömd)
+  graphFrac: null,       // egen höjd på grafen (andel av ytan), null = automatisk så att panelen ryms
+  slim: false,           // smal rubrik: bara 🎧 🎚️ och ⋯ (resten i menyn)
   panelBig: false,       // = sheet === 'full' (finns kvar för test och äldre kod)
   blocks: {},            // valt block per vy (analys, fil, mer)
   amounts: { preEq: 100, comp: 100, postEq: 100, peq: 100 }, // Mixerns mängd per del (%)

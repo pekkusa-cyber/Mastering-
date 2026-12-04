@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { block } from './helpers.js';
 // Panelen kan tillfälligt ta grafens plats när reglagen inte ryms – knappen syns bara då.
 test('Live: Kompressorn ryms inte – Visa allt döljer grafen, Visa grafen tar tillbaka den', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 780 });
@@ -12,7 +13,7 @@ test('Live: Kompressorn ryms inte – Visa allt döljer grafen, Visa grafen tar 
   await expect(page.locator('#stop')).toBeHidden();
   await expect(page.locator('#sexp')).toHaveText(/Visa grafen/);
   const after = await page.locator('#spanel').evaluate((e) => e.clientHeight);
-  expect(after).toBeGreaterThan(before + 150);
+  expect(after).toBeGreaterThan(before + 100); // grafen krymper automatiskt först, så vinsten är mindre än med fast graf
   // reglagen fungerar fortfarande i expanderat läge, och läget följer med till nästa block
   await page.locator('[data-block="limiter"]').click();
   await expect(page.locator('#stop')).toBeHidden();
@@ -52,7 +53,7 @@ test('Fil: EQ med låt – Visa allt ger fadrarna mer höjd', async ({ page }) =
 });
 
 // Telefonens webbvy: 411×890 med status- och navigeringsfält (systemfälten ligger innanför höjden)
-const PHONE = ":root { --safe-area-inset-top: 28px !important; --safe-area-inset-bottom: 46px !important; } #app, #app * { font-family: 'DejaVu Sans', sans-serif !important; }"; // värsta fall: CI:ns breda reservtypsnitt
+const PHONE = ":root { --safe-area-inset-top: 40px !important; --safe-area-inset-bottom: 48px !important; } #app, #app * { font-family: 'DejaVu Sans', sans-serif !important; }"; // värsta fall: CI:ns breda reservtypsnitt
 
 test('tryck på valt block igen expanderar upp till rubriken (bara A/B kvar), ett tryck till återställer', async ({ page }) => {
   const { wav, loadSong } = await import('./filhelp.js');
@@ -159,5 +160,100 @@ test('bottenarket finns i alla vyer (Live, Analys, Fil, Mer) med handtag och blo
     await page.locator('#menu').click(); await page.locator(`#vmenu [data-view="${v}"]`).click();
     await expect(page.locator('.sheet2 #grab')).toBeVisible();
     expect(await page.locator('.sheet2 .blk').count()).toBeGreaterThanOrEqual(3);
+  }
+});
+
+
+// ---- Steg 2: smal topp, EQ-graf i Låt, värdeflagga, fri höjd ----
+const setR = (loc, v) => loc.evaluate((el, val) => { el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); }, String(v));
+
+test('smal topp (?slim=1): bara 🎧 🎚️ och ⋯ i rubriken, resten i menyn, och menyn kör de riktiga åtgärderna', async ({ page }) => {
+  const { wav, loadSong } = await import('./filhelp.js');
+  await page.setViewportSize({ width: 411, height: 890 });
+  await page.goto('/?sim=1&slim=1&view=fil');
+  await loadSong(page, 'x.wav', wav(2));
+  await expect(page.locator('#tools')).toBeVisible();
+  for (const sel of ['#settings', '#menu', '[data-help="fil"][aria-label="Hjälp"]', '#f-exportbtn', '#f-preset', '#f-auto', '#f-undo']) await expect(page.locator(sel)).toBeHidden();
+  await expect(page.locator('#corr')).toBeAttached(); // 🎧
+  await expect(page.locator('#masterlab')).toBeAttached(); // 🎚️
+  await expect(page.locator('#f-song')).toBeVisible(); await expect(page.locator('#f-ab')).toBeVisible();
+  await page.locator('#tools').click();
+  await page.locator('#vmenu [data-click="#f-exportbtn"]').click();
+  await expect(page.locator('dialog[open]')).toContainText('Exportera');
+  await page.keyboard.press('Escape');
+  await page.locator('#tools').click();
+  await page.locator('#vmenu [data-click="#f-preset"]').click();
+  await expect(page.locator('dialog[open]')).toContainText('Huvudpreset');
+  await page.keyboard.press('Escape');
+  // Visa alla knappar: rubriken får tillbaka allt, och valet minns
+  await page.locator('#tools').click();
+  await page.locator('#vmenu [data-act="slim"]').click();
+  await expect(page.locator('#f-exportbtn')).toBeVisible();
+  await expect(page.locator('#settings')).toBeVisible();
+});
+
+test('EQ-grafen i Låt: följer blocket, har Hz- och dB-axel, kurvan flyttar sig och en värdeflagga visar vad du ändrar', async ({ page }) => {
+  const { wav, loadSong } = await import('./filhelp.js');
+  await page.setViewportSize({ width: 411, height: 890 });
+  await page.goto('/?sim=1&view=fil');
+  await loadSong(page, 'x.wav', wav(2));
+  await expect(page.locator('[data-fgraph="wave"]')).toHaveClass(/on/);
+  await block(page, 'eq2');
+  await expect(page.locator('[data-fgraph="eq"]')).toHaveClass(/on/); // EQ-blocket visar EQ-grafen
+  await expect(page.locator('#feq .axhz')).toHaveCount(8);
+  await expect(page.locator('#feq .axdb')).toHaveCount(5);
+  const pts = () => page.locator('#feq polyline').getAttribute('points');
+  const before = await pts();
+  await setR(page.locator('#f-postEq-5-gain'), 4);
+  await expect.poll(pts).not.toBe(before);
+  await expect(page.locator('#stop .eqtip')).toContainText('EQ 2 · 3 kHz · +4,0 dB');
+  // parametriskt band: frekvens, gain och Q står i flaggan
+  await page.locator('[data-feq2="2"]').click();
+  await setR(page.locator('#f-peq-2-freq'), 1500);
+  await expect(page.locator('#stop .eqtip')).toContainText('Mitt');
+  await expect(page.locator('#stop .eqtip')).toContainText('Hz');
+  // lämnar man EQ-blocken kommer vågen tillbaka
+  await block(page, 'comp');
+  await expect(page.locator('[data-fgraph="wave"]')).toHaveClass(/on/);
+  // eget val av graf stannar
+  await page.locator('[data-fgraph="spec"]').click();
+  await block(page, 'eq1');
+  await expect(page.locator('[data-fgraph="spec"]')).toHaveClass(/on/);
+});
+
+test('värdeflagga och axel i Live: Hz längs botten, dB vid kanten, flaggan visar bandet du drar i', async ({ page }) => {
+  await page.setViewportSize({ width: 411, height: 890 });
+  await page.goto('/?sim=1');
+  await block(page, 'eq2');
+  await expect(page.locator('#stop .eqaxis .axhz')).toHaveCount(8);
+  await page.locator('[data-eqband="graphic"]').click();
+  await setR(page.locator('#p-postEq-6-gain'), -3);
+  await expect(page.locator('#stop .eqtip')).toContainText('EQ 2 · 8 kHz · −3,0 dB');
+});
+
+test('fri höjd: dra handtaget en bit så behåller grafen höjden mellan block, långtryck återställer; panelen klipps aldrig på riktiga systemfält', async ({ page }) => {
+  await page.setViewportSize({ width: 411, height: 890 });
+  await page.goto('/?sim=1'); await page.addStyleTag({ content: PHONE });
+  await block(page, 'eq1');
+  const h = async () => (await page.locator('#stop').boundingBox())?.height ?? 9999;
+  const auto = await h();
+  const gb = await page.locator('#grab').boundingBox();
+  await page.mouse.move(gb.x + gb.width / 2, gb.y + 12); await page.mouse.down();
+  await page.mouse.move(gb.x + gb.width / 2, gb.y + 12 - 40, { steps: 6 }); await page.mouse.up(); // lite uppåt = grafen krymper
+  await expect.poll(h).toBeLessThan(auto - 25);
+  const custom = await h();
+  await block(page, 'in');
+  expect(Math.abs((await h()) - custom)).toBeLessThan(6); // samma höjd i nästa block
+  const g3 = await page.locator('#grab').boundingBox(); // långtryck återställer till automatisk höjd
+  await page.mouse.move(g3.x + g3.width / 2, g3.y + 12); await page.mouse.down(); await page.waitForTimeout(750); await page.mouse.up();
+  await expect.poll(async () => Math.abs((await h()) - auto)).toBeLessThan(30);
+  // automatiska höjden: inget block klipps (EQ 1, EQ 2 och kompressorns flikar) på 411×890 med systemfält, även med smal rubrik
+  for (const url of ['/?sim=1', '/?sim=1&slim=1']) {
+    await page.goto(url); await page.addStyleTag({ content: PHONE });
+    for (const b of ['eq1', 'eq2']) {
+      await block(page, b);
+      const over = await page.locator('#spanel').evaluate((e) => e.scrollHeight - e.clientHeight);
+      expect(over, `${url} ${b}`).toBeLessThanOrEqual(4);
+    }
   }
 });

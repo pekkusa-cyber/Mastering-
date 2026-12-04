@@ -247,6 +247,39 @@ export async function saveFile(name, data, mime, { isNative, Filesystem, Directo
   return 'shared';
 }
 
+// ---- Värdeflagga i grafen: visar vad du ändrar medan du drar i ett EQ-reglage (Live och Låt) ----
+const EQ_HZ = ['60 Hz', '120 Hz', '250 Hz', '500 Hz', '1 kHz', '3 kHz', '8 kHz', '20 kHz'];
+const PEQ_NAMN = ['Bas', 'Lågmitt', 'Mitt', 'Närvaro', 'Diskant'];
+const sgn = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1).replace('.', ',')}`;
+const hzTxt = (f) => (f >= 1000 ? `${(f / 1000).toFixed(f % 1000 ? 2 : 0).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',')} kHz` : `${Math.round(f)} Hz`);
+/** Texten för ett EQ-reglage (null om reglaget inte är en EQ). p = parametrarna som visas (preEq, postEq, peq). */
+export function eqTipText(key, p) {
+  let m = /^(preEq|postEq)\.(\d)\.gain$/.exec(key);
+  if (m) return `${m[1] === 'preEq' ? 'EQ 1' : 'EQ 2'} · ${EQ_HZ[+m[2]]} · ${sgn(p[m[1]][+m[2]].gain)} dB`;
+  m = /^peq\.(\d)\.(freq|gain|q)$/.exec(key);
+  if (m) { const b = p.peq[+m[1]]; return `EQ 2 ${PEQ_NAMN[+m[1]]} · ${hzTxt(b.freq)} · ${sgn(b.gain)} dB · Q ${String(b.q.toFixed(1)).replace('.', ',')}`; }
+  return null;
+}
+let tip = { text: '', until: 0 }, tipObs = null, tipTimer = 0;
+/** Lägger flaggan i grafen (#stop) om den ska synas och saknas – körs efter varje ritning, så att den överlever att grafen ritas om. */
+function ensureTip() {
+  if (Date.now() > tip.until) return;
+  const st = document.getElementById('stop'); if (!st) return;
+  let t = st.querySelector('.eqtip');
+  if (!t) { t = document.createElement('div'); t.className = 'eqtip'; t.setAttribute('role', 'status'); st.append(t); }
+  if (t.textContent !== tip.text) t.textContent = tip.text;
+  if (t.hidden) t.hidden = false;
+}
+/** Visar texten uppe i grafen en stund. */
+export function showEqTip(text) {
+  if (!text) return;
+  tip = { text, until: Date.now() + 1900 };
+  if (!tipObs && typeof MutationObserver !== 'undefined') { tipObs = new MutationObserver(() => ensureTip()); tipObs.observe(document.body, { childList: true, subtree: true }); }
+  ensureTip();
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => { const t = document.querySelector('#stop .eqtip'); if (t) t.hidden = true; }, 1950);
+}
+
 /** Raden "Sparas i: mapp [Välj mapp] [✕]" som används i alla sparaark. */
 export function folderRowHtml(idp) {
   const f = currentFolder();

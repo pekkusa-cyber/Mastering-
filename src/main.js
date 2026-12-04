@@ -4,6 +4,7 @@ import { HELP } from './help.js';
 import { ui, app } from './state.js';
 import { esc, showInfo, sheet } from './ui.js';
 import * as updater from './updater.js';
+import { load, save } from './store.js';
 import { loadRefs } from './refs.js';
 import { liveView, bindLive, initLive, changed, bindStatus, renderViz, renderSettings, openSettings, syncProfileFromStatus, renderScreen, wantsSpectrum, onSpectrumWanted, headerToggles, refreshStatus } from './views/live.js';
 import { analysView, bindAnalys, renderSpectrum, setMonitor } from './views/analys.js';
@@ -22,13 +23,20 @@ function header() {
   const v = VIEWS.find((x) => x.id === ui.view);
   return `<header class="top">
     <h1>${ui.view === 'live' ? 'Masterlab' : esc(v.label)}</h1>
-    <span class="hbtns">${headerToggles()}${LiveDsp ? '<button class="info" id="settings" aria-label="Inställningar">⚙</button>' : ''}<button class="info" id="menu" aria-label="Meny" aria-haspopup="menu" aria-expanded="false">☰</button><button class="info" data-help="${ui.view}" aria-label="Hjälp">ⓘ</button></span>${nav()}
+    <span class="hbtns">${headerToggles()}<button class="info" id="tools" aria-label="Fler" aria-haspopup="menu" aria-expanded="false">⋯</button>${LiveDsp ? '<button class="info" id="settings" aria-label="Inställningar">⚙</button>' : ''}<button class="info" id="menu" aria-label="Meny" aria-haspopup="menu" aria-expanded="false">☰</button><button class="info" data-help="${ui.view}" aria-label="Hjälp">ⓘ</button></span>${nav()}
   </header>`;
 }
 
+/** Åtgärder som i smal rubrik ligger i ⋯-menyn (de riktiga knapparna finns kvar i sidan, dolda, och trycks härifrån). */
+const SLIM_ACTIONS = {
+  fil: [['⤓ Exportera…', '#f-exportbtn'], ['🎛 Huvudpreset…', '#f-preset'], ['✨ Auto', '#f-auto'], ['↶ Ångra', '#f-undo']],
+  live: [['⋯ Hantera presets…', '#p-menu'], ['↶ Ångra', '#undo']],
+};
+
 /** Vymenyn: en rullgardin vid kugghjulet i stället för en rad längst ner (mer plats åt reglagen). */
 function nav() {
-  return `<nav class="vmenu" id="vmenu" aria-label="Vyer" role="menu" hidden>${VIEWS.map((v) => `<button type="button" role="menuitem" data-view="${v.id}" class="${ui.view === v.id ? 'sel' : ''}" aria-current="${ui.view === v.id ? 'page' : 'false'}"><span class="ic">${v.icon}</span>${v.label}</button>`).join('')}<button type="button" role="menuitem" data-help="guide" class="vguide"><span class="ic">📘</span>Mastringsguide</button></nav>`;
+  const acts = (SLIM_ACTIONS[ui.view] || []).map(([l, sel]) => `<button type="button" role="menuitem" class="slim-only" data-click="${sel}">${l}</button>`).join('');
+  return `<nav class="vmenu" id="vmenu" aria-label="Vyer" role="menu" hidden>${VIEWS.map((v) => `<button type="button" role="menuitem" data-view="${v.id}" class="${ui.view === v.id ? 'sel' : ''}" aria-current="${ui.view === v.id ? 'page' : 'false'}"><span class="ic">${v.icon}</span>${v.label}</button>`).join('')}${acts}${LiveDsp ? '<button type="button" role="menuitem" class="slim-only" data-click="#settings">⚙ Inställningar</button>' : ''}<button type="button" role="menuitem" class="slim-only" data-help="${ui.view}">ⓘ Hjälp</button><button type="button" role="menuitem" data-help="guide" class="vguide"><span class="ic">📘</span>Mastringsguide</button>${ui.graphFrac != null ? '<button type="button" role="menuitem" data-act="autoh">↕ Automatisk grafhöjd</button>' : ''}<button type="button" role="menuitem" data-act="slim">${ui.slim ? '▭ Visa alla knappar i rubriken' : '▭ Smal rubrik'}</button></nav>`;
 }
 
 function apkBanner() {
@@ -50,6 +58,7 @@ function body() {
 function render() {
   const scroll = window.scrollY;
   const open = [...root.querySelectorAll('details[data-sec], details.band, details#debug')].map((d) => [d.dataset.sec || d.id || d.querySelector('summary')?.textContent, d.open]);
+  root.classList.toggle('slim', !!ui.slim);
   root.innerHTML = `${header()}<main>${isSim ? '<p class="sim">Simulator – inget riktigt ljud</p>' : ''}${apkBanner()}${body()}</main>`;
   const map = new Map(open);
   root.querySelectorAll('details[data-sec], details.band, details#debug').forEach((d) => {
@@ -62,8 +71,14 @@ function render() {
 
 function bind() {
   bindStatus(root);
-  const menu = root.querySelector('#menu'), vm = root.querySelector('#vmenu');
-  if (menu && vm) menu.onclick = (e) => { e.stopPropagation(); vm.hidden = !vm.hidden; menu.setAttribute('aria-expanded', String(!vm.hidden)); };
+  const menu = root.querySelector('#menu'), vm = root.querySelector('#vmenu'), tools = root.querySelector('#tools');
+  for (const b of [menu, tools]) if (b && vm) b.onclick = (e) => { e.stopPropagation(); vm.hidden = !vm.hidden; b.setAttribute('aria-expanded', String(!vm.hidden)); };
+  // ⋯-menyn: de dolda riktiga knapparna trycks härifrån; Smal rubrik växlar och minns valet
+  root.querySelectorAll('#vmenu [data-click]').forEach((b) => { b.onclick = () => { if (vm) vm.hidden = true; root.querySelector(b.dataset.click)?.click(); }; });
+  const ah = root.querySelector('#vmenu [data-act="autoh"]');
+  if (ah) ah.onclick = () => { ui.graphFrac = null; save('sheetFrac', null); render(); };
+  const sl = root.querySelector('#vmenu [data-act="slim"]');
+  if (sl) sl.onclick = () => { ui.slim = !ui.slim; save('slim', ui.slim); render(); };
   // Blocken (samma i alla vyer): välj vilken del som visas i panelen
   root.querySelectorAll('[data-block]').forEach((b) => {
     b.onclick = () => {
@@ -123,6 +138,7 @@ function panelExpand() {
   const update = () => {
     raf = 0;
     if (!btn.isConnected || !pan.isConnected) return;
+    fitSheet(sp, sp.querySelector('#stop'), pan);
     const full = ui.sheet === 'full';
     const over = ui.sheet !== 'peek' && pan.scrollHeight > pan.clientHeight + 4;
     btn.hidden = !(full || over);
@@ -144,12 +160,30 @@ function panelExpand() {
  * Handtaget överst i arket: dra uppåt/nedåt (grafen växer eller krymper under fingret) och släpp – arket hakar i
  * närmaste höjd (nere, halv, uppdraget). Ett tryck växlar halv ⇄ uppdraget (och nere → halv).
  */
+const MINGRAPH = 120;
+/** Håller panelen hel: grafen krymper (aldrig under MINGRAPH eller sin egen minhöjd) tills panelen ryms. Egen höjd (ui.graphFrac) går före. */
+function fitSheet(sp, stop, pan) {
+  if (ui.sheet !== 'half' || root.classList.contains('sheetdrag') || !stop) return;
+  const H = sp.getBoundingClientRect().height;
+  if (ui.graphFrac != null) { stop.style.flex = `0 0 ${Math.round(ui.graphFrac * H)}px`; return; }
+  const over = pan.scrollHeight - pan.clientHeight;
+  if (over > 4) {
+    const h = stop.getBoundingClientRect().height, t = Math.max(MINGRAPH, h - over);
+    if (t < h - 1) stop.style.flex = `0 0 ${Math.floor(t)}px`;
+  }
+}
+
 function sheetDrag(sp, sh) {
   const grab = sh.querySelector('#grab'), stop = sp.querySelector('#stop');
   if (!grab || !stop) return;
   let id = null, y0 = 0, g0 = 0, moved = false, g = 0;
   const H = () => sp.getBoundingClientRect().height;
-  grab.onpointerdown = (e) => { id = e.pointerId; try { grab.setPointerCapture(id); } catch { /* */ } y0 = e.clientY; g0 = stop.getBoundingClientRect().height; moved = false; };
+  let held = null, long = false;
+  grab.onpointerdown = (e) => {
+    id = e.pointerId; try { grab.setPointerCapture(id); } catch { /* */ } y0 = e.clientY; g0 = stop.getBoundingClientRect().height; moved = false; long = false;
+    // långtryck (utan att dra) på handtaget: tillbaka till automatisk grafhöjd
+    held = setTimeout(() => { if (id !== null && !moved) { long = true; ui.graphFrac = null; save('sheetFrac', null); setSheet('half'); render(); } }, 600);
+  };
   grab.onpointermove = (e) => {
     if (id === null) return;
     const dy = e.clientY - y0;
@@ -162,10 +196,13 @@ function sheetDrag(sp, sh) {
     if (id === null) return;
     try { grab.releasePointerCapture(id); } catch { /* */ }
     id = null;
+    clearTimeout(held);
+    if (long) return;
     if (!moved) { if (!cancel) { setSheet(ui.sheet === 'peek' ? 'half' : ui.sheet === 'full' ? 'half' : 'full'); render(); } return; }
     const r = g / Math.max(1, H());
     root.classList.remove('sheetdrag'); stop.style.flex = '';
-    setSheet(r > 0.62 ? 'peek' : r < 0.13 ? 'full' : 'half');
+    if (r > 0.62) setSheet('peek'); else if (r < 0.13) setSheet('full');
+    else { setSheet('half'); ui.graphFrac = Math.round(r * 1000) / 1000; save('sheetFrac', ui.graphFrac); } // egen höjd: grafen behåller den du släppte på
     render();
   };
   grab.onpointerup = (e) => end(e);
@@ -218,6 +255,8 @@ async function checkForUpdate() {
 
 async function init() {
   await loadRefs();
+  ui.graphFrac = await load('sheetFrac', null);
+  ui.slim = await load('slim', LiveDsp && !isSim ? true : new URLSearchParams(location.search).has('slim')); // telefonen börjar med smal rubrik; simulatorn (testerna) med alla knappar
   ui.version = await updater.versionText();
   if (!LiveDsp) { ui.view = 'fil'; render(); return; }
   await initLive();
