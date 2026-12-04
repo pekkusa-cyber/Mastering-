@@ -590,3 +590,47 @@ test('solo på ett EQ 2-band följer frekvensen och bredden när du ändrar dem 
   await setRange(page.locator('#f-peq-2-q'), 4);
   await expect.poll(async () => { const r = await range(); return r.hi / r.lo; }).toBeLessThan(moved.hi / moved.lo * 0.7);
 });
+
+test('versioner är orörda: Stäng i Jämför ger den du lyssnade på, ändringar märks "ändrad" och rör aldrig versionen, och ↺ / att välja igen ger exakt den sparade', async ({ page }) => {
+  test.setTimeout(120000);
+  const { exportFileSettings, sanitizeFile, fileNeutral } = await import('../src/master.js');
+  const mk = (name, deEss) => ({ name: `${name}.json`, mimeType: 'application/json', buffer: Buffer.from(exportFileSettings({ name, params: sanitizeFile({ ...fileNeutral(), deEss }), enabled: {}, presetId: '' })) });
+  await page.goto('/?sim=1&view=fil');
+  await loadSong(page, 'a.wav');
+  await page.locator('#f-song').click();
+  await page.locator('#f-import').setInputFiles([mk('Bil', 30), mk('Ren röst', 40), mk('Mix', 50)]);
+  const heard = () => page.evaluate(() => window.__filParams?.deEss);
+  const slider = () => page.locator('#f-deEss');
+  // 1. lyssna på Ren röst i Jämför och stäng: arbetskopian är Ren röst (inte den senast importerade)
+  await page.locator('[data-cslot]', { hasText: 'Ren röst' }).click();
+  await expect.poll(heard).toBe(40);
+  await page.locator('#f-mode-exit').click();
+  await block(page, 'quick');
+  await expect(slider()).toHaveValue('40');
+  await expect(page.locator('#f-preset')).toContainText('Ren röst');
+  await expect(page.locator('#f-chg')).toHaveCount(0);
+  // 2. ändra något: märks som ändrad, och återställ-knappen blir aktiv
+  await setRange(slider(), 77);
+  await expect(page.locator('#f-chg')).toHaveText('ändrad');
+  await expect(page.locator('#f-restore')).toBeEnabled();
+  // 3. Jämför: versionerna är orörda trots ändringen, och Stäng kastar inte dina ändringar
+  await page.locator('#f-song').click(); await page.locator('[data-fmode="compare"]').click();
+  await page.locator('[data-cslot]', { hasText: 'Bil' }).click(); await expect.poll(heard).toBe(30);
+  await page.locator('[data-cslot]', { hasText: 'Ren röst' }).click(); await expect.poll(heard).toBe(40);
+  await page.locator('#f-mode-exit').click(); await block(page, 'quick');
+  await expect(slider()).toHaveValue('77');
+  // 4. ↺ Återställ ändringar: tillbaka till Ren röst
+  await page.locator('#f-restore').click();
+  await expect(slider()).toHaveValue('40');
+  await expect(page.locator('#f-chg')).toHaveCount(0);
+  // 5. ändra igen, byt till Bil och välj Ren röst i Huvudpreset: exakt den sparade
+  await setRange(slider(), 12);
+  await page.locator('#f-preset').click(); await page.locator('dialog[open] .popt', { hasText: 'Din sparade' }).filter({ hasText: /Bil/ }).click();
+  await expect(slider()).toHaveValue('30');
+  await page.locator('#f-preset').click(); await page.locator('dialog[open] .popt', { hasText: 'Ren röst' }).click();
+  await expect(slider()).toHaveValue('40');
+  // 6. ändra och välj samma igen: återställs
+  await setRange(slider(), 99);
+  await page.locator('#f-preset').click(); await page.locator('dialog[open] .popt', { hasText: 'Ren röst' }).click();
+  await expect(slider()).toHaveValue('40');
+});

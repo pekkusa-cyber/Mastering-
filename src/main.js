@@ -29,7 +29,7 @@ function header() {
 
 /** Åtgärder som i smal rubrik ligger i ⋯-menyn (de riktiga knapparna finns kvar i sidan, dolda, och trycks härifrån). */
 const SLIM_ACTIONS = {
-  fil: [['⤓ Exportera…', '#f-exportbtn'], ['🎛 Huvudpreset…', '#f-preset'], ['✨ Auto', '#f-auto'], ['↶ Ångra', '#f-undo']],
+  fil: [['⤓ Exportera…', '#f-exportbtn'], ['🎛 Huvudpreset…', '#f-preset'], ['✨ Auto', '#f-auto'], ['↺ Återställ ändringar', '#f-restore'], ['↶ Ångra', '#f-undo']],
   live: [['⋯ Hantera presets…', '#p-menu'], ['↶ Ångra', '#undo']],
 };
 

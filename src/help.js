@@ -238,7 +238,7 @@ export const HELP = {
       <h3>Mina inställningar</h3>
       <p>Under <b>🎵 Låt › Spara inställning</b> väljer du <b>Spara i Mina inställningar</b>. Då ligger inställningen (hela kedjan,
       med på/av) överst i listan under <b>Huvudpreset</b>, före de inbyggda, och du byter mellan dina egna med ett tryck – utan att
-      öppna filer. 🗑 tar bort. <b>Importera inställning</b> lägger också in filen i listan – du kan markera <b>flera filer på en gång</b>, då hamnar alla i Mina inställningar och som versioner i Jämför (felaktiga filer pekas ut). Samma sak gäller Importera i Live (presets) och Analys (referenser). <b>Spara som fil…</b> gör en fil du kan
+      öppna filer. 🗑 tar bort. <b>Ändrar du något</b> på en vald inställning står det <b>ändrad</b> vid Huvudpreset och knappen <b>↺</b> (även i ⋯-menyn: Återställ ändringar) tar dig tillbaka till den sparade. Den sparade versionen ändras aldrig av dina justeringar – välj den igen (Huvudpreset eller Jämför) så får du exakt den. <b>Stäng</b> i Jämför gör den version du lyssnade på till din arbetskopia, men aldrig över ändringar du redan gjort. Vill du behålla justeringen: Spara inställning (samma namn uppdaterar, nytt namn blir en egen). <b>Importera inställning</b> lägger också in filen i listan – du kan markera <b>flera filer på en gång</b>, då hamnar alla i Mina inställningar och som versioner i Jämför (felaktiga filer pekas ut). Samma sak gäller Importera i Live (presets) och Analys (referenser). <b>Spara som fil…</b> gör en fil du kan
       lägga i en mapp eller skicka.</p>
       <h3>Live och Fil samtidigt</h3>
       <p>Medan Fil spelar pausas Live-mastringen och 🎚️ i rubriken är spärrad (grå) – annars skulle låten mastras två gånger,

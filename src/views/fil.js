@@ -66,6 +66,44 @@ async function removeMyPreset(id) {
   return true;
 }
 load(MYKEY, []).then((v) => { F.myPresets = v; });
+/** Det arbetskopian utgår från: vald egen inställning, vald inbyggd preset eller orört. */
+function baseState() {
+  const p = presetOf(F.presetId);
+  if (p?.mine) return { params: sanitizeFile({ ...p.params }), enabled: { ...(p.enabled || {}) } };
+  if (p) return { params: presetFileParams(), enabled: {} };
+  return { params: sanitizeFile({ ...fileNeutral(), target: F.params.target }), enabled: {} };
+}
+const stateKey = (params, enabled) => JSON.stringify([{ ...sanitizeFile(params), matchEq: 0, inLufs: 0 }, Object.fromEntries(Object.entries(enabled || {}).filter(([, v]) => v === false).sort())]);
+/** Har du ändrat något sedan den valda inställningen? (Match-EQ och nivåmätning räknas inte: de hör till låten.) */
+function isModified() {
+  if (!F.input) return false;
+  const b = baseState();
+  return stateKey(F.params, F.enabled) !== stateKey(b.params, b.enabled);
+}
+/** Uppdaterar märket "ändrad" och ↺-knappen utan att rita om sidan (körs vid varje ändring). */
+function syncModified() {
+  if (typeof document === 'undefined') return;
+  const m = isModified(), pill = document.getElementById('f-preset');
+  if (pill) {
+    let c = pill.querySelector('#f-chg');
+    if (m && !c) { c = document.createElement('small'); c.className = 'chg'; c.id = 'f-chg'; c.textContent = 'ändrad'; (pill.querySelector('.pv') || pill).after(c); } else if (!m && c) c.remove();
+  }
+  const r = document.getElementById('f-restore'); if (r) { r.disabled = !m; r.hidden = !m; }
+}
+/** Tillbaka till den valda inställningen (dina ändringar kastas, ↺ kan ångras). */
+function restoreBase() {
+  const b = baseState();
+  pushUndo();
+  F.params = { ...b.params, matchEq: F.params.matchEq }; F.enabled = { ...b.enabled }; F.versionId = '';
+  app.render(); paramsChanged();
+}
+/** En version i Jämför blir arbetskopian (och pekar på sin egen inställning i Mina inställningar om den finns). */
+function adoptVersion(v) {
+  const mine = (F.myPresets || []).find((p) => p.name === v.name);
+  F.params = { ...sanitizeFile(v.params), matchEq: F.params.matchEq }; F.enabled = { ...(v.enabled || {}) };
+  F.presetId = mine?.id ?? ''; F.versionId = v.id;
+}
+
 /** Listan i Huvudpreset: Mina inställningar (Fil), sedan Mina (från Live) och Inbyggda. */
 function filPresetGroups() {
   const g = presetGroups({ withTest: false });
@@ -228,6 +266,7 @@ function paramsChanged({ now = false } = {}) {
   F.rev = (F.rev || 0) + 1;
   if (realtime) playParams(heard(), F.result?.drive ?? 0);
   if (F.listen) sendMonitor(); // solo/mute följer bandets frekvens och bredd när de ändras
+  syncModified();
   persist();
   const u = typeof document !== 'undefined' && document.querySelector('#f-undo');
   if (u) u.disabled = !F.undo.length;
@@ -561,7 +600,8 @@ function subbar() {
     <button class="btn small primary" id="f-exportbtn" ${F.input ? '' : 'disabled'}>⤓ Export</button>
   </div>
   <div class="subbar fpreset">
-    <button class="pp fpre" id="f-preset" aria-label="Huvudpreset" aria-haspopup="listbox" title="Huvudpreset – hela kedjan"><span class="ico">${PRESET_ICONS[F.presetId] || (presetOf(F.presetId) ? '⭐' : '🎛️')}</span><small class="dim">Huvudpreset</small><b class="pv trunc">${esc(presetOf(F.presetId)?.name || 'Ingen preset')}</b>▾</button>
+    <button class="pp fpre" id="f-preset" aria-label="Huvudpreset" aria-haspopup="listbox" title="Huvudpreset – hela kedjan"><span class="ico">${PRESET_ICONS[F.presetId] || (presetOf(F.presetId) ? '⭐' : '🎛️')}</span><small class="dim">Huvudpreset</small><b class="pv trunc">${esc(presetOf(F.presetId)?.name || 'Ingen preset')}</b>${isModified() ? '<small class="chg" id="f-chg">ändrad</small>' : ''}▾</button>
+    <button class="btn small" id="f-restore" ${isModified() ? '' : 'disabled hidden'} aria-label="Återställ ändringar" title="Tillbaka till den valda inställningen">↺</button>
     <button class="btn small primary" id="f-auto" ${F.input && F.result ? '' : 'disabled'} aria-label="Automastra">✨ Auto</button>
   </div>`;
 }
@@ -1060,6 +1100,7 @@ export function bindFil(root) {
   (root.querySelector('#f-file') || {}).onchange = (e) => { const f = e.target.files?.[0]; if (f) openSong(f); };
   (root.querySelector('#f-file-auto') || {}).onchange = (e) => { const f = e.target.files?.[0]; if (f) { F.autoPending = true; openSong(f); } };
   (root.querySelector('#f-auto') || {}).onclick = () => autoSheet();
+  (root.querySelector('#f-restore') || {}).onclick = () => restoreBase();
   const a0 = root.querySelector('#f-assist0');
   if (a0) a0.onclick = () => { F.mode = 'assist'; F.assistStep = 1; app.render(); };
   root.querySelectorAll('[data-target]').forEach((b) => {
@@ -1070,7 +1111,7 @@ export function bindFil(root) {
     F.presetId = v;
     const matchEq = F.params.matchEq;
     F.params = { ...presetFileParams(), matchEq };
-    if (myPresetOf(v)) F.enabled = { ...myPresetOf(v).enabled }; // en egen inställning tar med sina på/av
+    F.enabled = { ...baseState().enabled }; // presetens egna på/av (en egen inställning tar med sina; en inbyggd slår på allt)
     F.versionId = '';
     app.render();
     paramsChanged();
@@ -1159,7 +1200,10 @@ export function bindFil(root) {
   };
 
   // Lägen
-  (root.querySelector('#f-mode-exit') || {}).onclick = () => { F.mode = 'blocks'; F.compare = null; F.importMsg = ''; if (realtime) playParams(heard(), F.result?.drive ?? 0); applyAb(); app.render(); };
+  (root.querySelector('#f-mode-exit') || {}).onclick = () => {
+    const cv = F.mode === 'compare' && F.compare?.on && F.compare.on !== 'orig' ? F.versions.find((x) => x.id === F.compare.on) : null;
+    if (cv && !isModified()) { pushUndo(); adoptVersion(cv); paramsChanged(); } // det du lyssnade på är det du fortsätter med – men aldrig över ändringar du gjort
+    F.mode = 'blocks'; F.compare = null; F.importMsg = ''; if (realtime) playParams(heard(), F.result?.drive ?? 0); applyAb(); app.render(); };
   root.querySelectorAll('[data-astep]').forEach((b) => {
     b.onclick = async () => {
       const step = Number(b.dataset.astep);
