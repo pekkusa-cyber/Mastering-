@@ -355,14 +355,18 @@ export function bindPicker(root, id, opts, onChange) {
 const BLOCK_ICON = { quick: '✦', in: '↘', eq1: '≋', eq2: '≋', comp: '◐', farg: '◈', lim: '▤', limiter: '▤', out: '↗',
   analysera: '●', resultat: '▦', referenser: '◎', perm: '✓', debug: '⚙', app: 'ⓘ' };
 /**
- * Layout (Glas): grafen överst, panelen i mitten och blocken som en flytande rad längst ned – i ljudets ordning.
+ * Layout B (bottenark): grafen överst och under den ett ark (handtag, blockraden i ljudets ordning, panelen). Arket har tre
+ * höjder: nere (bara blockraden), halv och uppdraget (grafen gömd) – dras eller trycks mellan dem (main.js).
  * Varje block: ikon, namn, och en lampa (på/av) – undertexten finns kvar för skärmläsare och hjälp men visas inte.
  */
 export function split({ view, top, blocks, active, panel, topCls = '' }) {
   return `<div class="split" data-split="${esc(view)}">
     <div class="stop ${topCls}" id="stop">${top}</div>
-    <div class="spanel" id="spanel">${panel}</div>
-    <div class="blocks" role="tablist">${blocks.map((b) => `<button type="button" role="tab" data-block="${esc(b.id)}" class="blk${b.id === active ? ' on' : ''}" aria-selected="${b.id === active}">
-      <span class="bic" aria-hidden="true">${BLOCK_ICON[b.id] || '•'}${b.dot === undefined ? '' : `<i class="dot${b.dot ? '' : ' no'}"></i>`}</span><b>${esc(b.label)}</b>${b.sub ? `<small>${esc(b.sub)}</small>` : ''}</button>`).join('')}</div>
+    <div class="sheet2" id="sheet">
+      <button type="button" class="grab" id="grab" aria-label="Panelens höjd: dra uppåt eller nedåt, eller tryck för att växla"><i></i></button>
+      <div class="blocks" role="tablist">${blocks.map((b) => `<button type="button" role="tab" data-block="${esc(b.id)}" class="blk${b.id === active ? ' on' : ''}" aria-selected="${b.id === active}">
+        <span class="bic" aria-hidden="true">${BLOCK_ICON[b.id] || '•'}${b.dot === undefined ? '' : `<i class="dot${b.dot ? '' : ' no'}"></i>`}</span><b>${esc(b.label)}</b>${b.sub ? `<small>${esc(b.sub)}</small>` : ''}</button>`).join('')}</div>
+      <div class="spanel" id="spanel">${panel}</div>
+    </div>
   </div>`;
 }

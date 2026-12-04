@@ -1016,3 +1016,27 @@ nav.vmenu button.sel { background: var(--accent-soft); color: #e6fff8; }
 .exfolder b { flex: 1 1 100%; color: var(--text); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .exfolder .exbtns { display: flex; gap: 6px; margin-left: auto; }
 .exportsheet .btn.wide + .btn.wide { margin-top: 8px; }
+
+/* ===== Layout B: bottenark (handtag + blockrad + panel). Tre höjder: nere (peek), halv och uppdraget (full) ===== */
+#app:has(.sheet2) { padding-bottom: 0; }
+#app:has(.sheet2) main { padding-bottom: 0; }
+.sheet2 { flex: 1 1 0; min-height: 0; position: relative; display: flex; flex-direction: column; margin: 0 -12px; padding: 0 12px calc(var(--sab) + 8px);
+  border-radius: 30px 30px 0 0; background: rgba(20,25,28,.97); border: 1px solid var(--glass-line); border-bottom: 0; box-shadow: 0 -12px 34px rgba(0,0,0,.5); }
+.grab { flex: 0 0 auto; align-self: center; width: 76px; height: 28px; margin: 0; padding: 0; border: 0; background: none; display: grid; place-items: center; touch-action: none; cursor: grab; }
+.grab i { width: 44px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.28); }
+.grab:active i { background: rgba(94,224,192,.7); }
+.sheet2 > .blocks { order: 0; margin: 0 0 6px; padding: 5px; border-radius: 22px; background: rgba(255,255,255,.04); border: 1px solid var(--glass-line); box-shadow: none; backdrop-filter: none; }
+.sheet2 > .spanel { order: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; border-radius: 0; padding: 4px 2px 6px; }
+.sheet2 > .sexp { top: 3px !important; left: auto; right: 8px; padding: 0 9px; transform: none; }
+/* nere: bara handtag och blockrad, grafen tar resten */
+#app.peek .split > .stop { flex: 1 1 0 !important; max-height: none !important; min-height: 0 !important; }
+#app.peek .sheet2 { flex: 0 0 auto; }
+#app.peek .sheet2 > .spanel, #app.peek .sheet2 > .sexp { display: none; }
+/* under dragning: panelen syns och grafens höjd styrs av fingret (inline stil) */
+#app.sheetdrag .sheet2 { flex: 1 1 0 !important; }
+#app.sheetdrag.peek .sheet2 > .spanel { display: flex; }
+#app.sheetdrag .split > .stop, #app.sheetdrag.xpand .split > .stop { display: block; min-height: 0 !important; max-height: none !important; }
+#app.sheetdrag, #app.sheetdrag * { user-select: none; -webkit-user-select: none; }
+/* uppdraget: grafen borta, arket tar allt */
+.split.xpand > .stop { display: none; }
+#app.xpand .sheet2 { flex: 1 1 0; }

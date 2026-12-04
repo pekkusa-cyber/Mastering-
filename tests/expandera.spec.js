@@ -107,3 +107,57 @@ test('på telefonen: alla EQ-flikar ryms i vanlig vy, och alla flikar i alla blo
   await run('fil', ['quick', 'in', 'eq1', 'comp', 'eq2', 'farg', 'lim', 'out']);
   expect(bad, 'flikar som klipps').toEqual([]);
 });
+
+// ---- Bottenarket (layout B): handtag, tre höjder, blockraden överst i arket ----
+test('bottenarket: blockraden ligger överst i arket, ovanför panelen, och alla åtta block syns utan scroll', async ({ page }) => {
+  const { wav, loadSong } = await import('./filhelp.js');
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/?sim=1&view=fil');
+  await loadSong(page, 'x.wav', wav(2));
+  const r = await page.evaluate(() => {
+    const b = document.querySelector('.sheet2 > .blocks').getBoundingClientRect(), p = document.querySelector('#spanel').getBoundingClientRect(), g = document.querySelector('#grab').getBoundingClientRect();
+    const items = [...document.querySelectorAll('.sheet2 .blk')].map((e) => e.getBoundingClientRect());
+    return { blocksAbovePanel: b.bottom <= p.top + 1, grabAboveBlocks: g.bottom <= b.top + 1, n: items.length, allInside: items.every((i) => i.left >= 0 && i.right <= innerWidth + 1) };
+  });
+  expect(r).toEqual({ blocksAbovePanel: true, grabAboveBlocks: true, n: 8, allInside: true });
+});
+
+test('bottenarket: handtaget växlar halv ⇄ uppdraget, och dragning ned ger nere-läge (bara blockraden) där ett block öppnar arket igen', async ({ page }) => {
+  await page.setViewportSize({ width: 411, height: 890 });
+  await page.goto('/?sim=1');
+  const grab = page.locator('#grab');
+  await expect(page.locator('#stop')).toBeVisible();
+  await grab.click(); // halv → uppdraget
+  await expect(page.locator('#stop')).toBeHidden();
+  await grab.click(); // uppdraget → halv
+  await expect(page.locator('#stop')).toBeVisible();
+  // dra handtaget långt nedåt → nere: panelen gömd, blockraden kvar, grafen tar utrymmet
+  const gb = await grab.boundingBox();
+  const h0 = (await page.locator('#stop').boundingBox()).height;
+  await page.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2); await page.mouse.down();
+  await page.mouse.move(gb.x + gb.width / 2, gb.y + 400, { steps: 8 }); await page.mouse.up();
+  await expect(page.locator('#spanel')).toBeHidden();
+  await expect(page.locator('.sheet2 > .blocks')).toBeVisible();
+  expect((await page.locator('#stop').boundingBox()).height).toBeGreaterThan(h0 + 150);
+  // ett block i nere-läget öppnar arket (halv) och väljer blocket
+  await page.locator('[data-block="comp"]').click();
+  await expect(page.locator('#spanel')).toBeVisible();
+  await expect(page.locator('[data-block="comp"]')).toHaveClass(/\bon\b/);
+  // dra handtaget uppåt → uppdraget (grafen gömd)
+  const g2 = await grab.boundingBox();
+  await page.mouse.move(g2.x + g2.width / 2, g2.y + 10); await page.mouse.down();
+  await page.mouse.move(g2.x + g2.width / 2, g2.y - 700, { steps: 8 }); await page.mouse.up();
+  await expect(page.locator('#stop')).toBeHidden();
+  // arket sparas inte mellan vyer: ny vy börjar halv
+  await page.locator('#menu').click(); await page.locator('#vmenu [data-view="analys"]').click();
+  await expect(page.locator('#stop')).toBeVisible();
+});
+
+test('bottenarket finns i alla vyer (Live, Analys, Fil, Mer) med handtag och blockrad', async ({ page }) => {
+  await page.goto('/?sim=1&mic=1');
+  for (const v of ['live', 'analys', 'mer']) {
+    await page.locator('#menu').click(); await page.locator(`#vmenu [data-view="${v}"]`).click();
+    await expect(page.locator('.sheet2 #grab')).toBeVisible();
+    expect(await page.locator('.sheet2 .blk').count()).toBeGreaterThanOrEqual(3);
+  }
+});

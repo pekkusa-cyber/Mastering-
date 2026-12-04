@@ -5,7 +5,8 @@ export const ui = {
   view: 'live',          // 'live' | 'analys' | 'fil' | 'mer'
   mode: 'mixer',         // Live: 'mixer' | 'curve' | 'advanced'
   liveBlock: 'quick',    // Live: valt block (quick, eq, comp, limiter, out)
-  panelBig: false,       // panelen expanderad över grafen (knappen ⌃ Visa allt)
+  sheet: 'half',         // bottenarkets höjd: 'peek' (bara blockraden) | 'half' | 'full' (grafen gömd)
+  panelBig: false,       // = sheet === 'full' (finns kvar för test och äldre kod)
   blocks: {},            // valt block per vy (analys, fil, mer)
   amounts: { preEq: 100, comp: 100, postEq: 100, peq: 100 }, // Mixerns mängd per del (%)
   curveSel: 2,           // Kurva: valt PEQ-band

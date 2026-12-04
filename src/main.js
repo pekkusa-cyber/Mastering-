@@ -68,7 +68,8 @@ function bind() {
   root.querySelectorAll('[data-block]').forEach((b) => {
     b.onclick = () => {
       // Tryck på blocket som redan är valt: expandera panelen (upp till rubriken) – ett tryck till återställer
-      if (b.classList.contains('on')) { ui.panelBig = !ui.panelBig; render(); return; }
+      if (b.classList.contains('on')) { setSheet(ui.sheet === 'full' ? 'half' : 'full'); render(); return; } // valt block igen: uppdraget ⇄ halv
+      if (ui.sheet === 'peek') setSheet('half'); // ett nytt block i nere-läget öppnar arket
       ui.blocks = { ...ui.blocks, [ui.view]: b.dataset.block };
       if (ui.view === 'live') ui.liveBlock = b.dataset.block;
       render();
@@ -78,7 +79,7 @@ function bind() {
   root.querySelectorAll('[data-view]').forEach((b) => {
     b.onclick = () => {
       if (b.dataset.view === ui.view) { if (vm) vm.hidden = true; menu?.setAttribute('aria-expanded', 'false'); return; } // samma vy: stäng bara menyn
-      ui.view = b.dataset.view; ui.msg = ''; ui.panelBig = false;
+      ui.view = b.dataset.view; ui.msg = ''; setSheet('half');
       if (ui.view !== 'fil') stopFilePlayback();
       setMonitor((ui.view === 'analys' || wantsSpectrum()) && !document.hidden);
       if (ui.view === 'mer') refreshPerms().then(render);
@@ -106,25 +107,28 @@ function bind() {
  * (eller när panelen redan är expanderad). Läget gäller tills man trycker igen eller byter vy.
  */
 let expandObs = null;
+/** Bottenarkets höjd: 'peek' (bara blockraden) | 'half' | 'full' (grafen gömd). */
+function setSheet(d) { ui.sheet = d; ui.panelBig = d === 'full'; }
 function panelExpand() {
   expandObs?.disconnect(); expandObs = null;
-  const sp = root.querySelector('.split'), pan = sp?.querySelector('#spanel');
-  if (!sp || !pan) { root.classList.remove('xpand'); return; }
-  sp.classList.toggle('xpand', !!ui.panelBig);
-  root.classList.toggle('xpand', !!ui.panelBig); // raderna under rubriken göms också – bara A/B (Före/Efter) blir kvar
-  sp.insertAdjacentHTML('beforeend', '<button type="button" class="sexp" id="sexp" hidden></button>');
-  const btn = sp.querySelector('#sexp');
-  btn.onclick = () => { ui.panelBig = !ui.panelBig; render(); };
+  const sp = root.querySelector('.split'), pan = sp?.querySelector('#spanel'), sh = sp?.querySelector('.sheet2');
+  root.classList.toggle('xpand', ui.sheet === 'full'); // uppdraget: grafen och raderna under rubriken göms – bara A/B (Före/Efter) blir kvar
+  root.classList.toggle('peek', ui.sheet === 'peek');
+  if (!sp || !pan || !sh) { root.classList.remove('xpand', 'peek'); return; }
+  sp.classList.toggle('xpand', ui.sheet === 'full');
+  sh.insertAdjacentHTML('beforeend', '<button type="button" class="sexp" id="sexp" hidden></button>');
+  const btn = sh.querySelector('#sexp');
+  btn.onclick = () => { setSheet(ui.sheet === 'full' ? 'half' : 'full'); render(); };
   let raf = 0;
   const update = () => {
     raf = 0;
     if (!btn.isConnected || !pan.isConnected) return;
-    const over = pan.scrollHeight > pan.clientHeight + 4;
-    btn.hidden = !(ui.panelBig || over);
-    btn.textContent = ui.panelBig ? '⌄ Visa grafen' : '⌃ Visa allt';
-    btn.setAttribute('aria-label', ui.panelBig ? 'Visa grafen igen' : 'Visa hela panelen');
-    btn.setAttribute('aria-pressed', String(!!ui.panelBig));
-    btn.style.top = `${pan.offsetTop - 11}px`;
+    const full = ui.sheet === 'full';
+    const over = ui.sheet !== 'peek' && pan.scrollHeight > pan.clientHeight + 4;
+    btn.hidden = !(full || over);
+    btn.textContent = full ? '⌄ Visa grafen' : '⌃ Visa allt';
+    btn.setAttribute('aria-label', full ? 'Visa grafen igen' : 'Visa hela panelen');
+    btn.setAttribute('aria-pressed', String(full));
   };
   const later = () => { if (!raf) raf = requestAnimationFrame(update); };
   update();
@@ -133,6 +137,39 @@ function panelExpand() {
   const mo = new MutationObserver(later);
   mo.observe(pan, { childList: true, subtree: true });
   expandObs = { disconnect: () => { ro?.disconnect(); mo.disconnect(); } };
+  sheetDrag(sp, sh);
+}
+
+/**
+ * Handtaget överst i arket: dra uppåt/nedåt (grafen växer eller krymper under fingret) och släpp – arket hakar i
+ * närmaste höjd (nere, halv, uppdraget). Ett tryck växlar halv ⇄ uppdraget (och nere → halv).
+ */
+function sheetDrag(sp, sh) {
+  const grab = sh.querySelector('#grab'), stop = sp.querySelector('#stop');
+  if (!grab || !stop) return;
+  let id = null, y0 = 0, g0 = 0, moved = false, g = 0;
+  const H = () => sp.getBoundingClientRect().height;
+  grab.onpointerdown = (e) => { id = e.pointerId; try { grab.setPointerCapture(id); } catch { /* */ } y0 = e.clientY; g0 = stop.getBoundingClientRect().height; moved = false; };
+  grab.onpointermove = (e) => {
+    if (id === null) return;
+    const dy = e.clientY - y0;
+    if (!moved && Math.abs(dy) < 6) return;
+    if (!moved) { moved = true; root.classList.add('sheetdrag'); }
+    g = Math.max(0, Math.min(H() - 96, g0 + dy));
+    stop.style.flex = `0 0 ${g}px`;
+  };
+  const end = (e, cancel = false) => {
+    if (id === null) return;
+    try { grab.releasePointerCapture(id); } catch { /* */ }
+    id = null;
+    if (!moved) { if (!cancel) { setSheet(ui.sheet === 'peek' ? 'half' : ui.sheet === 'full' ? 'half' : 'full'); render(); } return; }
+    const r = g / Math.max(1, H());
+    root.classList.remove('sheetdrag'); stop.style.flex = '';
+    setSheet(r > 0.62 ? 'peek' : r < 0.13 ? 'full' : 'half');
+    render();
+  };
+  grab.onpointerup = (e) => end(e);
+  grab.onpointercancel = (e) => end(e, true);
 }
 
 /** Ritar om en del utan att röra resten (reglage som dras, spelaren). */
