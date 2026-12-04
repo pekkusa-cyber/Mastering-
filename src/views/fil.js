@@ -9,7 +9,7 @@ import { BUILTIN_PRESETS, EQ_CUTOFFS, MBC_CUTOFFS, MBC_NAMES, RANGES, PEQ_BANDS,
 import { FILE_RANGES, FILE_STAGES, MATCH_FREQS, TARGETS, applyFileEnables, fileCharacter, masterChecks, fileNeutral, liveToFile, sanitizeFile, exportFileSettings, parseFileSettings } from '../master.js';
 import { compareProfiles, matchEqCurve, profileFromChannels, toFileMatchEq } from '../analysis.js';
 import { currentRef, selectRef } from '../refs.js';
-import { ask, bindPicker, bindSliders, esc, fmtDb, getPath, infoBtn, picker, saveFile, lastSavedFile, setPath, sheet, slider, soloBtn, split, toggle, vfader } from '../ui.js';
+import { ask, bindPicker, bindSliders, esc, fmtDb, getPath, infoBtn, picker, saveFile, lastSavedFile, saveAs, setPath, sheet, slider, soloBtn, split, toggle, vfader } from '../ui.js';
 import { spectrumSvg, bindSpectrum } from '../spectrum.js';
 import { decodeFile, mmss, resample } from '../audio.js';
 import { AbPlayer, RealtimePlayer, renderInWorker } from '../filemaster.js';
@@ -20,7 +20,7 @@ import { AUTO_STRENGTHS, AUTO_STYLES, autoMaster, diagnose, edgeLevels } from '.
 import { PRESET_ICONS, allPresets, presetGroups, removeUserPreset } from './live.js';
 import { refGroups } from './analys.js';
 import { saveSong, loadSong, forgetSong, saveFileState, loadFileState } from '../filestore.js';
-import { FolderSave, folderSupported, loadExportFolder, pickExportFolder, clearExportFolder } from '../folder.js';
+import { FolderSave, folderSupported, loadExportFolder, pickExportFolder, clearExportFolder, currentFolder } from '../folder.js';
 import { cleanFileName, suggestName } from '../exportname.js';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -36,11 +36,40 @@ const F = (ui.file = {
   assistStep: 1, assistPick: 'B', compare: null, saved: false,
 });
 load('fileVersions', []).then((v) => { F.versions = v; });
-loadExportFolder().then((v) => { F.exportFolder = v; });
+// Standardmappen för all sparning är gemensam för hela appen (src/folder.js); F.exportFolder är bara en genväg dit
+Object.defineProperty(F, 'exportFolder', { get: () => currentFolder(), set: () => {}, enumerable: false });
+loadExportFolder();
+F.myPresets = [];
 /** Versionerna hör till låten de sparades för (äldre sparningar utan låtnamn visas för alla). */
 const songVersions = () => F.versions.filter((v) => !v.song || v.song === F.name);
 
-const presetOf = (id) => allPresets().find((p) => p.id === id);
+// Egna sparade inställningar (hela Fil-kedjan, med på/av): sparas på telefonen och väljs i Huvudpreset bland de inbyggda
+const MYKEY = 'fileMyPresets';
+const myPresetOf = (id) => (F.myPresets || []).find((p) => p.id === id);
+const presetOf = (id) => allPresets().find((p) => p.id === id) || myPresetOf(id);
+async function addMyPreset(name, params, enabled) {
+  const clean = String(name || '').trim().slice(0, 40) || 'Inställning';
+  const same = (F.myPresets || []).find((p) => p.name.toLowerCase() === clean.toLowerCase());
+  const entry = { id: same?.id || `my:${Date.now().toString(36)}`, name: clean, mine: true, desc: 'Din sparade inställning', params: structuredClone(params), enabled: { ...(enabled || {}) } };
+  F.myPresets = [...(F.myPresets || []).filter((p) => p.id !== entry.id), entry];
+  await save(MYKEY, F.myPresets);
+  return entry;
+}
+async function removeMyPreset(id) {
+  const p = myPresetOf(id);
+  if (!p || !(await ask({ title: `Ta bort "${p.name}"?`, okText: 'Ta bort' }))) return false;
+  F.myPresets = F.myPresets.filter((x) => x.id !== id);
+  await save(MYKEY, F.myPresets);
+  if (F.presetId === id) { F.presetId = ''; persist(); }
+  return true;
+}
+load(MYKEY, []).then((v) => { F.myPresets = v; });
+/** Listan i Huvudpreset: Mina inställningar (Fil), sedan Mina (från Live) och Inbyggda. */
+function filPresetGroups() {
+  const g = presetGroups({ withTest: false });
+  if ((F.myPresets || []).length) g.unshift({ label: 'Mina inställningar', options: F.myPresets.map((p) => ({ value: p.id, label: p.name, desc: p.desc, icon: '💾', del: true })) });
+  return g;
+}
 const fileDeps = () => ({ isNative, Filesystem, Directory, Encoding, Share, FolderSave });
 const en = (k) => F.enabled[k] !== false;
 /** Inställningen som exporteras: avslagna delar neutrala. */
@@ -67,6 +96,7 @@ function heard() {
 /** ↺ och "Återställ alla" går tillbaka till: vald preset med valt mål. */
 function presetFileParams() {
   const p = presetOf(F.presetId);
+  if (p?.mine) return sanitizeFile({ ...p.params });
   // Orörd: ingen bearbetning – bara målnivån och true-peak-taket (som alltid måste hållas för en exportfil)
   if (!p || p.id === 'flat') return sanitizeFile({ ...fileNeutral(), target: F.params.target });
   return liveToFile(p.params, { target: F.params.target }, p.id);
@@ -753,10 +783,27 @@ async function runAlbum() {
 
 
 // ---- Ark: Låt, Export, Lyssna ----
-async function saveSettingsFile(name) {
-  const fname = `${name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'installning'} - masterlab.json`;
-  await saveFile(fname, exportFileSettings({ name, params: F.params, enabled: F.enabled, presetId: F.presetId }), 'application/json', fileDeps());
-  return { name: fname };
+/** Spara inställning: i "Mina inställningar" (syns i Huvudpreset) och/eller som fil (mapp eller dela). */
+function saveSettingsSheet(done = () => {}) {
+  const base = F.name.replace(/\.[^.]+$/, '').slice(0, 24) || 'Inställning';
+  const d = sheet(`<h2>Spara inställning</h2>
+    <label class="exname"><span>Namn</span><span class="exrow"><input type="text" id="ss-name" value="${esc(presetOf(F.presetId)?.name || base)}" maxlength="40" autocomplete="off" aria-label="Namn"></span></label>
+    <button class="btn primary wide" id="ss-mine">💾 Spara i Mina inställningar</button>
+    <p class="hint small">Då finns den i listan under Huvudpreset och du byter mellan dina inställningar utan att öppna filer.</p>
+    <button class="btn wide" id="ss-file">Spara som fil… (välj mapp eller dela)</button>
+    <p class="hint" id="ss-msg"></p>`, { cls: 'exportsheet' });
+  const name = () => d.querySelector('#ss-name').value.trim() || base;
+  d.querySelector('#ss-mine').onclick = async () => {
+    const e = await addMyPreset(name(), F.params, F.enabled);
+    F.presetId = e.id; persist(); app.render();
+    d.querySelector('#ss-msg').textContent = `Sparad som "${e.name}" – välj den under Huvudpreset › Mina inställningar.`;
+  };
+  d.querySelector('#ss-file').onclick = async () => {
+    const n = name(); d.close();
+    await saveAs({ title: 'Spara inställning som fil', name: `${n.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'installning'} - masterlab`, ext: 'json', mime: 'application/json',
+      data: exportFileSettings({ name: n, params: F.params, enabled: F.enabled, presetId: F.presetId }), deps: fileDeps() });
+    done();
+  };
 }
 
 /** Sparar nuvarande inställning som en version (för Jämför). Högst 6 per låt. */
@@ -863,16 +910,14 @@ function songSheet() {
       pushUndo();
       Object.assign(F, { params: { ...s.params, target: s.params.target }, enabled: s.enabled, presetId: s.presetId });
       await saveVersion(s.name);
+      const mine = await addMyPreset(s.name, s.params, s.enabled);
+      F.presetId = mine.id;
       d.close(); F.mode = 'compare'; F.compare = { on: null }; F.msg = '';
       if (realtime) playParams(heard(), F.result?.drive ?? 0);
       persist(); F.stale = !!F.result; app.render(); paramsChanged();
     } catch (err) { d.querySelector('[data-testid=impmsg]').textContent = err.message; }
   };
-  d.querySelector('#f-export-set').onclick = async () => {
-    const name = await ask({ title: 'Spara inställning', value: F.name.replace(/\.[^.]+$/, '').slice(0, 24) || 'Inställning', okText: 'Spara' });
-    if (name === null) return;
-    try { const { name: fn } = await saveSettingsFile(name); d.querySelector('[data-testid=impmsg]').textContent = `Sparad: ${fn}`; } catch (err) { d.querySelector('[data-testid=impmsg]').textContent = `Misslyckades: ${err.message}`; }
-  };
+  d.querySelector('#f-export-set').onclick = () => { d.close(); saveSettingsSheet(); };
   const fg = d.querySelector('#f-forget');
   if (fg) fg.onclick = async () => { d.close(); stopFilePlayback(); await forgetSong(); Object.assign(F, { input: null, result: null, name: '', profile: null, saved: false }); app.render(); };
 }
@@ -991,11 +1036,12 @@ export function bindFil(root) {
   root.querySelectorAll('[data-target]').forEach((b) => {
     b.onclick = () => { pushUndo(); F.params.target = b.dataset.target; F.params = sanitizeFile(F.params); app.render(); paramsChanged(); };
   });
-  bindPicker(root, 'f-preset', () => ({ title: 'Huvudpreset – hela kedjan', value: F.presetId, groups: presetGroups({ withTest: false }), onDelete: async (id) => { const ok = await removeUserPreset(id); if (ok) persist(); return ok; } }), (v) => {
+  bindPicker(root, 'f-preset', () => ({ title: 'Huvudpreset – hela kedjan', value: F.presetId, groups: filPresetGroups(), onDelete: async (id) => { const ok = String(id).startsWith('my:') ? await removeMyPreset(id) : await removeUserPreset(id); if (ok) { persist(); app.render(); } return ok; } }), (v) => { // (ritar om under listan så att raden bakom visar rätt namn)
     pushUndo();
     F.presetId = v;
     const matchEq = F.params.matchEq;
     F.params = { ...presetFileParams(), matchEq };
+    if (myPresetOf(v)) F.enabled = { ...myPresetOf(v).enabled }; // en egen inställning tar med sina på/av
     F.versionId = '';
     app.render();
     paramsChanged();

@@ -229,6 +229,13 @@ export const HELP = {
       peka ut en mapp i telefonen (t.ex. Musik/Masters) – den blir standardmapp och filerna sparas direkt dit utan dela-meny.
       <b>Byt mapp</b> väljer en ny, <b>✕</b> tar bort valet. <b>Dela…</b> öppnar Androids dela-meny för just den filen.
       Finns namnet redan lägger Android till (1).</p>
+      <p><b>Samma mapp för allt:</b> mappen du väljer används också när du sparar inställningar, presets och referenser – alla
+      filer får samma ark med filnamn, <b>Välj mapp</b> och <b>Dela…</b>.</p>
+      <h3>Mina inställningar</h3>
+      <p>Under <b>🎵 Låt › Spara inställning</b> väljer du <b>Spara i Mina inställningar</b>. Då ligger inställningen (hela kedjan,
+      med på/av) överst i listan under <b>Huvudpreset</b>, före de inbyggda, och du byter mellan dina egna med ett tryck – utan att
+      öppna filer. 🗑 tar bort. <b>Importera inställning</b> lägger också in filen i listan. <b>Spara som fil…</b> gör en fil du kan
+      lägga i en mapp eller skicka.</p>
       <h3>Live och Fil samtidigt</h3>
       <p>Medan Fil spelar pausas Live-mastringen och 🎚️ i rubriken är spärrad (grå) – annars skulle låten mastras två gånger,
       en gång i Fil och en gång av Live-effekten, och låta förvrängd. 🎧 (hörlurskorrigeringen) ligger kvar. Pausar du låten släpps spärren.</p>

@@ -73,9 +73,12 @@ test('referenser: döp om, ta bort, exportera och importera', async ({ page }) =
   await page.locator('dialog.ask input').fill('Ref B');
   await page.locator('dialog.ask').getByRole('button', { name: 'Döp om' }).click();
   await expect(page.locator('#refs')).toContainText('Ref B');
-  const download = page.waitForEvent('download');
   await page.locator('#ref-export').click();
+  await expect(page.locator('#sa-name')).toHaveValue('masterlab-referenser');
+  const download = page.waitForEvent('download');
+  await page.locator('#sa-save').click();
   const file = await (await download).path();
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Ta bort Ref B' }).click();
   await page.locator('dialog.ask').getByRole('button', { name: 'Ta bort' }).click();
   await expect(page.locator('#refs')).toContainText('Inga referenser');

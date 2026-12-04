@@ -124,9 +124,12 @@ test('spara, döp om, ta bort, exportera och importera presets via Hantera', asy
   await expect(picked(page, 'Preset')).toHaveText('Nattmix');
 
   await page.getByRole('button', { name: 'Hantera presets' }).click();
-  const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /Exportera mina/ }).click();
+  await expect(page.locator('#sa-name')).toHaveValue('masterlab-presets');
+  const download = page.waitForEvent('download');
+  await page.locator('#sa-save').click();
   const file = await (await download).path();
+  await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Hantera presets' }).click();
   await page.getByRole('button', { name: 'Ta bort' }).click();

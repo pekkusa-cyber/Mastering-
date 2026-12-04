@@ -6,14 +6,15 @@ import { save } from '../store.js';
 import { compareProfiles, finishProfile, fixVariants, profileFromChannels } from '../analysis.js';
 import { allEnabled, noMacros, savePreset, sanitize } from '../chain.js';
 import { addRef, currentRef, deleteRef, exportRefs, importRefs, renameRef, selectRef } from '../refs.js';
-import { ask, bindPicker, esc, fmtDb, infoBtn, picker, saveFile, split } from '../ui.js';
+import { ask, bindPicker, esc, fmtDb, infoBtn, picker, saveAs, saveFile, split } from '../ui.js';
 import { spectrumSvg, bindSpectrum } from '../spectrum.js';
 import { decodeFile, mmss } from '../audio.js';
 import { effective, changed } from './live.js';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { FolderSave } from '../folder.js';
 
-const fileDeps = () => ({ isNative, Filesystem, Directory, Encoding, Share });
+const fileDeps = () => ({ isNative, Filesystem, Directory, Encoding, Share, FolderSave });
 let monitoring = false;
 
 /** Spektrumvisningen körs bara medan Analys-vyn är öppen och appen syns. */
@@ -278,7 +279,7 @@ export function bindAnalys(root) {
     };
   });
   (root.querySelector('#ref-export') || {}).onclick = async () => {
-    try { await saveFile('masterlab-referenser.json', exportRefs(), 'application/json', fileDeps()); ui.refMsg = `${ui.refs.length} referenser exporterade.`; } catch (e) { ui.refMsg = e.message; }
+    try { const r = await saveAs({ title: 'Exportera referenser', name: 'masterlab-referenser', data: exportRefs(), deps: fileDeps(), note: `${ui.refs.length} referenser.` }); ui.refMsg = r ? `${ui.refs.length} referenser exporterade${r.folder ? ` till ${r.folder}` : ''}.` : ''; } catch (e) { ui.refMsg = e.message; }
     app.render();
   };
   (root.querySelector('#ref-import') || {}).onchange = async (e) => {

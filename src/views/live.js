@@ -9,7 +9,7 @@ import {
   applyMacros, bandLabel, deletePreset, exportPresets, importPresets, neutral, noMacros, renamePreset, sanitize,
   savePreset, toNative, PRESETS_VERSION,
 } from '../chain.js';
-import { ask, bindPicker, bindSliders, esc, fmtDb, getPath, infoBtn, picker, setPath, sheet, slider, saveFile, soloBtn, split, toggle, vfader } from '../ui.js';
+import { ask, bindPicker, bindSliders, esc, fmtDb, getPath, infoBtn, picker, setPath, sheet, slider, saveFile, saveAs, soloBtn, split, toggle, vfader } from '../ui.js';
 import { gainComputer } from '../dsp/dynamics.js';
 import { compensation, estimate, withCompensation } from '../level.js';
 import { eqCurveSvg, compCurvesSvg, spectrumEqSvg, freqToX, xToFreq } from '../viz.js';
@@ -18,6 +18,7 @@ import { BUILTIN_HEADPHONES, accuracy, appliedCurve, correctionFor, exactCurve, 
 import { correctionGraphSvg } from '../viz.js';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { FolderSave } from '../folder.js';
 
 export const allPresets = () => [...BUILTIN_PRESETS, ...ui.userPresets];
 export const currentPreset = () => allPresets().find((p) => p.id === ui.presetId);
@@ -41,7 +42,7 @@ const SOLO_NAMES = () => ({ input: 'Ingång', preEq: 'Pre-EQ', mbc: 'Multiband',
   peq: 'Parametrisk EQ', ...Object.fromEntries(PEQ_BANDS.map((b, i) => [`peq${i}`, `PEQ ${b.name}`])), limiter: 'Limiter',
   ...Object.fromEntries(MACROS.map((m) => [`m_${m.key}`, m.label])) });
 const headphones = () => [...BUILTIN_HEADPHONES, ...ui.customHeadphones];
-const fileDeps = () => ({ isNative, Filesystem, Directory, Encoding, Share });
+const fileDeps = () => ({ isNative, Filesystem, Directory, Encoding, Share, FolderSave });
 
 let sendTimer = 0, saveTimer = 0;
 /** Sätts av main.js: startar/stoppar live-spektrumet. */
@@ -694,8 +695,9 @@ async function presetMenu() {
     if (await removeUserPreset(currentPreset().id)) app.render();
   };
   d.querySelector('[data-act=export]').onclick = async () => {
-    try { await saveFile('masterlab-presets.json', exportPresets(ui.userPresets), 'application/json', fileDeps()); say(`${ui.userPresets.length} presets exporterade.`); } catch (e) { say(`Exporten misslyckades: ${e.message}`); }
-    done();
+    d.close();
+    try { const r = await saveAs({ title: 'Exportera presets', name: 'masterlab-presets', data: exportPresets(ui.userPresets), deps: fileDeps(), note: `${ui.userPresets.length} egna presets.` }); say(r ? `${ui.userPresets.length} presets exporterade${r.folder ? ` till ${r.folder}` : ''}.` : 'Ingen export gjord.'); } catch (e) { say(`Exporten misslyckades: ${e.message}`); }
+    app.render();
   };
   d.querySelector('#p-import').onchange = async (e) => {
     const f = e.target.files?.[0];

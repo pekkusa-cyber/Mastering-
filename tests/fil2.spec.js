@@ -368,12 +368,14 @@ test('Spara inställning → Importera inställning: kommer in som en version i 
   await block(page, 'quick');
   await setRange(page.locator('#f-deEss'), 42);
   await page.locator('#f-song').click();
-  const dl = page.waitForEvent('download');
   await page.locator('#f-export-set').click();
-  await page.locator('dialog.ask input').fill('Min inställning');
-  await page.locator('dialog.ask').getByRole('button', { name: 'Spara' }).click();
+  await page.locator('#ss-name').fill('Min inställning');
+  await page.locator('#ss-file').click();
+  await expect(page.locator('#sa-name')).toHaveValue('Min inställning - masterlab');
+  const dl = page.waitForEvent('download');
+  await page.locator('#sa-save').click();
   const file = await (await dl).path();
-  await expect(page.getByTestId('impmsg')).toContainText('masterlab.json');
+  await expect(page.locator('#sa-msg')).toContainText('masterlab.json');
   await page.keyboard.press('Escape');
   // En ny låt (orörd) och importera
   await loadSong(page, 'b.wav', wav(3, { seed: 3 }));
@@ -496,4 +498,43 @@ test('export: filnamnet föreslås med presetens namn, kan döpas om, och mapp k
   await page.locator('dialog[open] #f-clearfolder').click();
   await expect(page.locator('dialog[open] #f-exfname')).toContainText('Ingen mapp vald');
   await expect(page.locator('dialog[open] #f-export')).toHaveText('Exportera WAV');
+});
+
+
+test('Spara i Mina inställningar: syns i Huvudpreset bland de inbyggda, går att växla till och ta bort; import lägger också till i listan', async ({ page }) => {
+  test.setTimeout(180000);
+  await page.goto('/?sim=1&view=fil');
+  await loadSong(page, 'a.wav');
+  await block(page, 'quick');
+  await setRange(page.locator('#f-deEss'), 37);
+  await page.locator('#f-song').click();
+  await page.locator('#f-export-set').click();
+  await page.locator('#ss-name').fill('Varm kväll');
+  await page.locator('#ss-mine').click();
+  await expect(page.locator('#ss-msg')).toContainText('Mina inställningar');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#f-preset')).toContainText('Varm kväll');
+  // ändra något, välj en inbyggd preset, byt tillbaka till den egna: värdet kommer tillbaka
+  await page.locator('#f-preset').click();
+  await expect(page.locator('dialog[open] .popt').first()).toContainText('Varm kväll'); // överst, före de inbyggda
+  await page.locator('dialog[open] [role=option][data-value="jazz"]').click();
+  await block(page, 'quick');
+  await expect(page.locator('#f-deEss')).not.toHaveValue('37');
+  await page.locator('#f-preset').click();
+  await page.locator('dialog[open] .popt', { hasText: 'Varm kväll' }).click();
+  await block(page, 'quick');
+  await expect(page.locator('#f-deEss')).toHaveValue('37');
+  // ↺ (Återställ alla) går tillbaka till den egna inställningen, inte till neutralt
+  await setRange(page.locator('#f-deEss'), 5);
+  await block(page, 'out');
+  await page.locator('#f-reset-all').click();
+  await block(page, 'quick');
+  await expect(page.locator('#f-deEss')).toHaveValue('37');
+  // Ta bort den egna
+  await page.locator('#f-preset').click();
+  await page.locator('dialog[open] [data-del], dialog[open] .pdel').first().click();
+  await page.locator('dialog.ask').getByRole('button', { name: 'Ta bort' }).click();
+  await expect(page.locator('dialog[open] .popt', { hasText: 'Varm kväll' })).toHaveCount(0); // borta ur listan
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#f-preset')).not.toContainText('Varm kväll');
 });

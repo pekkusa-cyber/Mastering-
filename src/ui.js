@@ -1,5 +1,7 @@
 // Byggstenar för gränssnittet: reglage med ⓘ och ↺, dialoger, informationsruta och små hjälpare.
 import { infoFor } from './info.js';
+import { folderSupported, currentFolder, pickExportFolder, clearExportFolder } from './folder.js';
+import { cleanFileName } from './exportname.js';
 
 export const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const fmt = (v, step) => (step < 1 ? Number(v).toFixed(1) : String(Math.round(v)));
@@ -198,7 +200,9 @@ let lastSaved = null;
 /** Namnet och mappen som den senaste saveFile() sparade i (Android kan lägga till (1) om namnet fanns). */
 export const lastSavedFile = () => lastSaved;
 
-export async function saveFile(name, data, mime, { isNative, Filesystem, Directory, Encoding, Share, FolderSave, folder }) {
+export async function saveFile(name, data, mime, { isNative, Filesystem, Directory, Encoding, Share, FolderSave, folder: folderArg }) {
+  // Utan uttryckligt val (null = dela-menyn) används standardmappen om en är vald
+  const folder = folderArg === undefined ? currentFolder() : folderArg;
   lastSaved = { name, folder: null };
   if (!isNative) {
     const a = document.createElement('a');
@@ -241,6 +245,57 @@ export async function saveFile(name, data, mime, { isNative, Filesystem, Directo
   const uri = res?.uri || (await Filesystem.getUri({ path: name, directory: Directory.Cache })).uri;
   try { await Share.share({ title: name, files: [uri], dialogTitle: 'Spara eller skicka' }); } catch { /* användaren stängde */ }
   return 'shared';
+}
+
+/** Raden "Sparas i: mapp [Välj mapp] [✕]" som används i alla sparaark. */
+export function folderRowHtml(idp) {
+  const f = currentFolder();
+  return `<div class="exfolder" id="${idp}-folder"><span>Sparas i</span><b id="${idp}-fname">${esc(f?.name || 'Ingen mapp vald – Androids dela-meny öppnas')}</b>
+    <span class="exbtns"><button type="button" class="btn small" id="${idp}-pick">${f ? 'Byt mapp' : 'Välj mapp'}</button>${f ? `<button type="button" class="btn small" id="${idp}-clear" aria-label="Ta bort vald mapp">✕</button>` : ''}</span></div>`;
+}
+/** Kopplar Välj mapp / ✕. onChange körs efter ett val (arket ritas då om av anroparen). */
+export function bindFolderRow(d, idp, onChange, onError = () => {}) {
+  const pick = d.querySelector(`#${idp}-pick`);
+  if (pick) pick.onclick = async () => { try { if (await pickExportFolder()) onChange(); } catch (e) { onError(`Kunde inte öppna mappväljaren: ${e.message}`); } };
+  const clr = d.querySelector(`#${idp}-clear`);
+  if (clr) clr.onclick = async () => { await clearExportFolder(); onChange(); };
+}
+
+/**
+ * Sparaark för filer som inte är låtar (inställningar, presets, referenser): döp om, välj mapp, Spara eller Dela….
+ * deps = fileDeps() från vyn. Svarar { name, how, folder } när något sparats, annars null.
+ */
+export function saveAs({ title, name, ext = 'json', mime = 'application/json', data, deps, note = '' }) {
+  return new Promise((resolve) => {
+    let result = null, typed = name;
+    const draw = () => {
+      const f = currentFolder();
+      const d = sheet(`<h2>${esc(title)}</h2>${note ? `<p class="hint small">${esc(note)}</p>` : ''}
+        <label class="exname"><span>Filnamn</span><span class="exrow"><input type="text" id="sa-name" value="${esc(typed)}" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Filnamn"><i>.${esc(ext)}</i></span></label>
+        ${folderSupported ? folderRowHtml('sa') : ''}
+        <button class="btn primary wide" id="sa-save">${f ? 'Spara i mappen' : deps.isNative ? 'Spara / dela' : 'Ladda ner'}</button>
+        ${folderSupported && f ? '<button class="btn wide" id="sa-share">Dela… (Androids dela-meny)</button>' : ''}
+        <p class="hint" id="sa-msg"></p>`, { cls: 'exportsheet savesheet' });
+      d.addEventListener('close', () => { if (!d.dataset.redraw) resolve(result); });
+      const msg = d.querySelector('#sa-msg'), input = d.querySelector('#sa-name');
+      input.oninput = () => { typed = input.value; };
+      bindFolderRow(d, 'sa', () => { d.dataset.redraw = '1'; d.close(); draw(); }, (t) => { msg.textContent = t; });
+      const go = async (share) => {
+        const fname = cleanFileName(input.value, ext) || cleanFileName(name, ext) || `fil.${ext}`;
+        msg.textContent = 'Sparar…';
+        try {
+          const how = await saveFile(fname, data, mime, { ...deps, folder: share ? null : undefined });
+          const ls = lastSavedFile();
+          result = { name: ls?.name || fname, how, folder: ls?.folder || '' };
+          msg.textContent = how === 'folder' ? `Sparad som "${result.name}" i ${result.folder}.` : how === 'shared' ? `Sparad som "${result.name}" – välj var den ska delas.` : `Nedladdad: ${result.name}`;
+        } catch (e) { msg.textContent = `Misslyckades: ${e.message}`; }
+      };
+      d.querySelector('#sa-save').onclick = () => go(false);
+      const sh = d.querySelector('#sa-share');
+      if (sh) sh.onclick = () => go(true);
+    };
+    draw();
+  });
 }
 
 // ---- Appens egen väljare (i stället för telefonens svarta rullgardin) ----
