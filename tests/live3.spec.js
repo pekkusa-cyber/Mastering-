@@ -177,8 +177,8 @@ test('vymenyn: rullgardin vid kugghjulet, ingen rad längst ner', async ({ page 
   await page.goto('/?sim=1');
   await expect(page.locator('#vmenu')).toBeHidden();
   await page.getByRole('button', { name: 'Meny' }).click();
-  await expect(page.locator('#vmenu [data-view]')).toHaveText(['◉Live', '▤Analys', '♫Fil', '⋯Mer']);
-  await expect(page.locator('#vmenu [data-help="guide"]')).toHaveText('📘Mastringsguide');
+  await expect(page.locator('#vmenu [data-view]')).toHaveText(['◉Live', '▤Analys', '♫Fil', '⋯Mer'].map(s => new RegExp(s.slice(1))));
+  await expect(page.locator('#vmenu [data-help="guide"]')).toContainText('Mastringsguide');
   await page.mouse.click(10, 400); // tryck utanför stänger
   await expect(page.locator('#vmenu')).toBeHidden();
   await page.getByRole('button', { name: 'Meny' }).click();

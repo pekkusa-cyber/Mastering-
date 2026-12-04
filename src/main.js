@@ -27,16 +27,25 @@ function header() {
   </header>`;
 }
 
-/** Åtgärder som i smal rubrik ligger i ⋯-menyn (de riktiga knapparna finns kvar i sidan, dolda, och trycks härifrån). */
+/** Åtgärder som i smal rubrik ligger i ⋯-menyn (de riktiga knapparna finns kvar i sidan, dolda, och trycks härifrån). [ikon, text, väljare, framhävd?] */
 const SLIM_ACTIONS = {
-  fil: [['⤓ Exportera…', '#f-exportbtn'], ['🎛 Huvudpreset…', '#f-preset'], ['✨ Auto', '#f-auto'], ['↺ Återställ ändringar', '#f-restore'], ['↶ Ångra', '#f-undo']],
-  live: [['⋯ Hantera presets…', '#p-menu'], ['↶ Ångra', '#undo']],
+  fil: [['⤓', 'Exportera…', '#f-exportbtn', true], ['▦', 'Huvudpreset…', '#f-preset'], ['✦', 'Auto', '#f-auto'], ['↺', 'Återställ ändringar', '#f-restore'], ['↶', 'Ångra', '#f-undo']],
+  live: [['☰', 'Hantera presets…', '#p-menu'], ['↶', 'Ångra', '#undo']],
 };
 
 /** Vymenyn: en rullgardin vid kugghjulet i stället för en rad längst ner (mer plats åt reglagen). */
 function nav() {
-  const acts = (SLIM_ACTIONS[ui.view] || []).map(([l, sel]) => `<button type="button" role="menuitem" class="slim-only" data-click="${sel}">${l}</button>`).join('');
-  return `<nav class="vmenu" id="vmenu" aria-label="Vyer" role="menu" hidden>${VIEWS.map((v) => `<button type="button" role="menuitem" data-view="${v.id}" class="${ui.view === v.id ? 'sel' : ''}" aria-current="${ui.view === v.id ? 'page' : 'false'}"><span class="ic">${v.icon}</span>${v.label}</button>`).join('')}${acts}${LiveDsp ? '<button type="button" role="menuitem" class="slim-only" data-click="#settings">⚙ Inställningar</button>' : ''}<button type="button" role="menuitem" class="slim-only" data-help="${ui.view}">ⓘ Hjälp</button><button type="button" role="menuitem" data-help="guide" class="vguide"><span class="ic">📘</span>Mastringsguide</button>${ui.graphFrac != null ? '<button type="button" role="menuitem" data-act="autoh">↕ Automatisk grafhöjd</button>' : ''}<button type="button" role="menuitem" data-act="slim">${ui.slim ? '▭ Visa alla knappar i rubriken' : '▭ Smal rubrik'}</button></nav>`;
+  const item = (attrs, ic, label, cls = '', tail = '') => `<button type="button" role="menuitem" class="vm-item ${cls}" ${attrs}><span class="ic" aria-hidden="true">${ic}</span><span class="tx">${label}</span>${tail}</button>`;
+  const views = VIEWS.map((v) => item(`data-view="${v.id}" aria-current="${ui.view === v.id ? 'page' : 'false'}"`, v.icon, v.label, ui.view === v.id ? 'sel' : '', ui.view === v.id ? '<span class="chk" aria-hidden="true">✓</span>' : '')).join('');
+  const acts = (SLIM_ACTIONS[ui.view] || []).map(([ic, l, sel, hot]) => item(`data-click="${sel}"`, ic, l, `slim-only${hot ? ' hot' : ''}`)).join('');
+  const verktyg = `${LiveDsp ? item('data-click="#settings"', '⚙', 'Inställningar', 'slim-only') : ''}${item(`data-help="${ui.view}"`, 'ⓘ', 'Hjälp', 'slim-only')}${item('data-help="guide"', '▣', 'Mastringsguide', 'vguide')}`;
+  return `<nav class="vmenu" id="vmenu" aria-label="Meny" role="menu" hidden>
+    <div class="vm-h">Gå till</div>${views}
+    ${acts ? `<div class="vm-h slim-only">${ui.view === 'fil' ? 'Låt' : 'Preset'}</div>${acts}` : ''}
+    <div class="vm-h">Mer</div>${verktyg}${ui.graphFrac != null ? item('data-act="autoh"', '↕', 'Automatisk grafhöjd') : ''}
+    <div class="vm-sep"></div>
+    <button type="button" role="menuitem" class="vm-sw" data-act="slim" aria-checked="${!!ui.slim}"><span class="tx">Smal rubrik</span><i class="sw${ui.slim ? ' on' : ''}" aria-hidden="true"></i></button>
+  </nav>`;
 }
 
 function apkBanner() {

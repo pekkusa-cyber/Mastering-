@@ -951,18 +951,25 @@ function autoResult() {
 }
 
 function songSheet() {
-  const d = sheet(`<h2>${esc(F.input ? F.name : 'Ingen låt')}</h2>
-    ${F.input ? `<p class="hint small" data-testid="fname">${esc(F.name)} · ${mmss(F.input.channels[0].length / F.input.fs)} · ${F.saved ? 'sparad på telefonen ✓' : 'inte sparad'}</p>` : ''}
-    <div class="menu">
-      <label class="btn wide file">${F.input ? 'Byt låt' : 'Välj låt (MP3/WAV)'}<input type="file" id="f-file2" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg" hidden></label>
-      <button class="btn wide" data-fmode="assist">🪄 Assistent – mastra i 5 steg</button>
-      <button class="btn wide" data-fmode="compare" ${F.input ? '' : 'disabled'}>⚖ Jämför versioner (loop, blindtest)</button>
-      <button class="btn wide" data-fmode="album">💿 Album – flera låtar</button>
-      <button class="btn wide" id="f-fresh2" ${F.input ? '' : 'disabled'}>↺ Börja om med orörd låt</button>
-      <label class="btn wide file ${F.input ? '' : 'disabled'}" id="f-import-lbl">⤒ Importera inställning<input type="file" id="f-import" accept=".json,application/json" multiple hidden ${F.input ? '' : 'disabled'}></label>
-      <button class="btn wide" id="f-export-set" ${F.input ? '' : 'disabled'}>⤓ Spara inställning</button>
-      ${F.input ? '<button class="btn wide ghost" id="f-forget">Glöm låten</button>' : ''}
-    </div><p class="hint small" data-testid="impmsg"></p>`, { cls: 'songsheet' });
+  const off = F.input ? '' : 'disabled';
+  const tile = (attrs, ic, t, sub, cls = '') => `<button class="tile ${cls}" ${attrs}><span class="ti" aria-hidden="true">${ic}</span><b>${t}</b><small>${sub}</small></button>`;
+  const d = sheet(`<h2 class="sh-title">${esc(F.input ? F.name.replace(/\.[^.]+$/, '') : 'Ingen låt')}</h2>
+    ${F.input ? `<p class="sh-meta" data-testid="fname">${esc(F.name)} · ${mmss(F.input.channels[0].length / F.input.fs)} · ${F.saved ? 'sparad på telefonen ✓' : 'inte sparad'}</p>` : ''}
+    <label class="tile wide file swap"><span class="ti" aria-hidden="true">⇄</span><b>${F.input ? 'Byt låt' : 'Välj låt (MP3/WAV)'}</b><input type="file" id="f-file2" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg" hidden></label>
+    <div class="sh-h">Mastra</div>
+    <div class="tiles">
+      ${tile('data-fmode="assist"', '🪄', 'Assistent', 'mastra i 5 steg')}
+      ${tile(`data-fmode="compare" ${off}`, '⚖', 'Jämför', 'versioner, blindtest')}
+      ${tile('data-fmode="album"', '💿', 'Album', 'flera låtar')}
+      ${tile(`id="f-fresh2" ${off}`, '↺', 'Börja om', 'orörd låt')}
+    </div>
+    <div class="sh-h">Inställningar</div>
+    <div class="tiles">
+      <label class="tile file ${F.input ? '' : 'disabled'}" id="f-import-lbl"><span class="ti" aria-hidden="true">⤒</span><b>Importera</b><small>en eller flera filer</small><input type="file" id="f-import" accept=".json,application/json" multiple hidden ${off}></label>
+      ${tile(`id="f-export-set" ${off}`, '⤓', 'Spara', 'i Mina eller som fil')}
+    </div>
+    ${F.input ? '<button class="sh-danger" id="f-forget">Glöm låten</button>' : ''}
+    <p class="hint small" data-testid="impmsg"></p>`, { cls: 'songsheet' });
   d.querySelector('#f-file2').onchange = (e) => { const f = e.target.files?.[0]; d.close(); if (f) openSong(f); };
   d.querySelectorAll('[data-fmode]').forEach((b) => { b.onclick = () => { d.close(); F.mode = b.dataset.fmode; F.assistStep = F.input ? 2 : 1; if (F.mode === 'compare') F.compare = { on: null }; app.render(); }; });
   d.querySelector('#f-fresh2').onclick = () => { d.close(); freshStart(); };
