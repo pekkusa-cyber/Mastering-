@@ -51,7 +51,8 @@ const presetOf = (id) => allPresets().find((p) => p.id === id) || myPresetOf(id)
 async function addMyPreset(name, params, enabled) {
   const clean = String(name || '').trim().slice(0, 40) || 'Inställning';
   const same = (F.myPresets || []).find((p) => p.name.toLowerCase() === clean.toLowerCase());
-  const entry = { id: same?.id || `my:${Date.now().toString(36)}`, name: clean, mine: true, desc: 'Din sparade inställning', params: structuredClone(params), enabled: { ...(enabled || {}) } };
+  // slumpdelen i id:t gör att flera filer som importeras i samma millisekund får olika id
+  const entry = { id: same?.id || `my:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, name: clean, mine: true, desc: 'Din sparade inställning', params: structuredClone(params), enabled: { ...(enabled || {}) } };
   F.myPresets = [...(F.myPresets || []).filter((p) => p.id !== entry.id), entry];
   await save(MYKEY, F.myPresets);
   return entry;
@@ -827,9 +828,11 @@ function saveSettingsSheet(done = () => {}) {
 }
 
 /** Sparar nuvarande inställning som en version (för Jämför). Högst 6 per låt. */
-async function saveVersion(name) {
-  const v = { id: `v-${Date.now().toString(36)}`, name: name.trim() || 'Version', params: structuredClone(F.params), enabled: { ...F.enabled }, presetId: F.presetId, song: F.name, lufs: F.result?.metrics.integrated ?? null };
-  F.versions = [...F.versions.filter((x) => x.song !== F.name || songVersions().indexOf(x) >= songVersions().length - 5), v].slice(-60);
+async function saveVersion(name, { params = F.params, enabled = F.enabled, presetId = F.presetId, lufs = F.result?.metrics.integrated ?? null, replace = false } = {}) {
+  const same = replace ? F.versions.find((x) => x.song === F.name && x.name === (name.trim() || 'Version')) : null; // import av samma namn uppdaterar versionen i stället för att dubblera
+  const v = { id: same?.id || `v-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, name: name.trim() || 'Version', params: structuredClone(params), enabled: { ...enabled }, presetId, song: F.name, lufs };
+  if (same) F.versions = F.versions.map((x) => (x.id === same.id ? v : x));
+  else F.versions = [...F.versions.filter((x) => x.song !== F.name || songVersions().indexOf(x) >= songVersions().length - 5), v].slice(-60);
   F.versionId = v.id;
   await save('fileVersions', F.versions);
   return v;
@@ -931,7 +934,7 @@ function songSheet() {
       try {
         const s = parseFileSettings(await f.text());
         if (!last) pushUndo();
-        await saveVersion(s.name);
+        await saveVersion(s.name, { params: s.params, enabled: s.enabled, presetId: s.presetId, lufs: null, replace: true }); // filens egna inställning, inte de som råkar vara aktiva
         const mine = await addMyPreset(s.name, s.params, s.enabled);
         last = { s, mine }; n++;
       } catch (err) { bad.push(`${f.name}: ${err.message}`); }

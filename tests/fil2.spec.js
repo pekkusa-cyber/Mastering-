@@ -551,8 +551,23 @@ test('Importera flera inställningar samtidigt: alla hamnar i Mina inställninga
   await expect(page.locator('#f-importmsg')).toContainText('3 inställningar importerade');
   await expect(page.locator('#f-importmsg')).toContainText('fel.json');
   await expect(page.locator('[data-cslot]')).toHaveCount(4); // Original + 3 versioner
+  // varje version har sin EGEN inställning och det hörs direkt vid växling (utan stopp/play)
+  const heardDeEss = () => page.evaluate(() => window.__filParams?.deEss);
+  for (const [name, v] of [['Version C', 30], ['Version D', 40], ['Version E', 50], ['Version C', 30]]) {
+    await page.locator('[data-cslot]', { hasText: name }).click();
+    await expect.poll(heardDeEss, name).toBe(v);
+  }
+  // importera samma filer igen: samma versioner uppdateras, inga dubbletter
   await page.locator('#f-mode-exit').click();
+  await page.locator('#f-song').click();
+  await page.locator('#f-import').setInputFiles([mk('Version C', 33)]);
+  await expect(page.locator('[data-cslot]')).toHaveCount(4);
+  await page.locator('[data-cslot]', { hasText: 'Version C' }).click();
+  await expect.poll(heardDeEss).toBe(33);
+  await page.locator('#f-mode-exit').click();
+  await expect(page.locator('#f-preset')).toContainText('Version C'); // sidan är färdigritad (senast importerade är vald)
   await page.locator('#f-preset').click();
+  await expect(page.locator('dialog[open] .popt').first()).toBeVisible();
   const list = page.locator('dialog[open] .popt');
   for (const n of ['Version C', 'Version D', 'Version E']) await expect(list.filter({ hasText: n })).toHaveCount(1);
   await page.locator('dialog[open] .popt', { hasText: 'Version D' }).click();
