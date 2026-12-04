@@ -634,3 +634,26 @@ test('versioner är orörda: Stäng i Jämför ger den du lyssnade på, ändring
   await page.locator('#f-preset').click(); await page.locator('dialog[open] .popt', { hasText: 'Ren röst' }).click();
   await expect(slider()).toHaveValue('40');
 });
+
+test('Jämför: Match-EQ (referensen) hör till låten och hörs i alla versioner, och Spela/Stopp ger samma som versionsknappen (inte arbetskopian)', async ({ page }) => {
+  test.setTimeout(120000);
+  const { exportFileSettings, sanitizeFile, fileNeutral } = await import('../src/master.js');
+  const mk = (name, deEss) => ({ name: `${name}.json`, mimeType: 'application/json', buffer: Buffer.from(exportFileSettings({ name, params: sanitizeFile({ ...fileNeutral(), deEss }), enabled: {}, presetId: '' })) });
+  await page.goto('/?sim=1&view=fil');
+  await loadSong(page, 'a.wav');
+  await block(page, 'eq1');
+  await page.locator('[data-feq1="match"]').click();
+  await setRange(page.locator('#f-matchEq-1-gain'), 5); // basen från referensen
+  await expect.poll(() => page.evaluate(() => window.__filParams?.matchEq?.[1]?.gain)).toBe(5);
+  await page.locator('#f-song').click();
+  await page.locator('#f-import').setInputFiles([mk('Ren röst', 40), mk('Bil', 30)]);
+  const fp = () => page.evaluate(() => ({ de: window.__filParams?.deEss, m: window.__filParams?.matchEq?.[1]?.gain }));
+  await page.locator('[data-cslot]', { hasText: 'Ren röst' }).click();
+  await expect.poll(fp).toEqual({ de: 40, m: 5 });
+  await page.locator('[data-cslot]', { hasText: 'Original' }).click();
+  await page.locator('[data-cslot]', { hasText: 'Bil' }).click();
+  await expect.poll(fp).toEqual({ de: 30, m: 5 });
+  await page.locator('#f-play').click(); // Spela i Jämför: fortfarande Bil
+  await page.waitForTimeout(300);
+  expect(await fp()).toEqual({ de: 30, m: 5 });
+});

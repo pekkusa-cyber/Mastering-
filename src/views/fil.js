@@ -125,7 +125,13 @@ const effective = () => ({ ...applyFileEnables(F.params, F.enabled), inLufs: F.i
 const SOLO_STAGES = { trim: ['trim'], preEq: ['preEq'], match: ['match'], mbc: ['mbc0', 'mbc1', 'mbc2', 'mbc3', 'kick'], kick: ['kick', 'mbc0'],
   postEq: ['postEq'], deEss: ['deEss'], glitter: ['glitter'], width: ['width'], glue: ['glue'], clip: ['clip'] };
 const SOLO_NAME = { trim: 'In', preEq: 'EQ 1', match: 'Match-EQ', mbc: 'Kompressor', kick: 'Kick-anslag', postEq: 'EQ 2', deEss: 'S-ljud', glitter: 'Mjuk topp', width: 'Bredd', glue: 'Lim', clip: 'Soft clip' };
+/** Versionen som just nu lyssnas på i Jämför (null = Original, blindtest utan val eller inte i Jämför). */
+const compareVersion = () => (F.mode === 'compare' && F.compare?.on && F.compare.on !== 'orig' ? F.versions.find((x) => x.id === F.compare.on) || null : null);
+/** En version som den hörs: dess egna inställningar, men låtens Match-EQ (referensen) hör till låten och gäller alla versioner. */
+const versionHeard = (v) => ({ ...applyFileEnables({ ...sanitizeFile(v.params), matchEq: F.params.matchEq }, { ...(v.enabled || {}), match: F.enabled.match }), inLufs: F.inLufs ?? null });
 function heard() {
+  const cv = compareVersion();
+  if (cv) return versionHeard(cv); // Spela/Stopp i Jämför ska ge samma som versionsknappen – inte arbetskopian
   if (!F.solo) return effective();
   const on = new Set(SOLO_STAGES[F.solo] || [F.solo]);
   const e = Object.fromEntries(FILE_STAGES.map((k) => [k, on.has(k) && en(k)]));
@@ -987,7 +993,7 @@ function songSheet() {
       } catch (err) { bad.push(`${f.name}: ${err.message}`); }
     }
     if (!last) { msg.textContent = bad.join(' · ') || 'Ingen fil importerades.'; return; }
-    Object.assign(F, { params: { ...last.s.params, target: last.s.params.target }, enabled: last.s.enabled, presetId: last.mine.id });
+    Object.assign(F, { params: { ...last.s.params, matchEq: F.params.matchEq }, enabled: last.s.enabled, presetId: last.mine.id });
     F.importMsg = `${n} ${n === 1 ? 'inställning importerad' : 'inställningar importerade'}${bad.length ? ` (${bad.length} kunde inte läsas: ${bad.join(' · ')})` : ''} – de ligger i Mina inställningar och som versioner i Jämför.`;
     d.close(); F.mode = 'compare'; F.compare = { on: null };
     if (realtime) playParams(heard(), F.result?.drive ?? 0);
@@ -1238,7 +1244,7 @@ export function bindFil(root) {
       const id = b.dataset.cslot;
       F.compare = { ...F.compare, on: id };
       if (id === 'orig') F.ab = 'orig';
-      else { F.ab = 'master'; const v = F.versions.find((x) => x.id === id); if (v && realtime) playParams(applyFileEnables(sanitizeFile(v.params), v.enabled || {}), F.result?.drive ?? 0); }
+      else { F.ab = 'master'; if (realtime) playParams(heard(), F.result?.drive ?? 0); }
       applyAb();
       app.render();
     };
