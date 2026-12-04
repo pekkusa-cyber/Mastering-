@@ -131,7 +131,7 @@ function refsCard() {
     <div class="btnrow">
       <label class="btn small file">Importera ljudfil som referens<input type="file" id="ref-audio" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg" hidden></label>
       <button class="btn small" id="ref-export" ${ui.refs.length ? '' : 'disabled'}>Exportera</button>
-      <label class="btn small file">Importera<input type="file" id="ref-import" accept=".json,application/json" hidden></label>
+      <label class="btn small file">Importera<input type="file" id="ref-import" accept=".json,application/json" multiple hidden></label>
     </div>
     ${ui.refMsg ? `<p class="hint" id="refmsg">${esc(ui.refMsg)}</p>` : ''}
   </section>`;
@@ -283,9 +283,11 @@ export function bindAnalys(root) {
     app.render();
   };
   (root.querySelector('#ref-import') || {}).onchange = async (e) => {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    try { ui.refMsg = `${await importRefs(await f.text())} referenser importerade.`; } catch (err) { ui.refMsg = err.message; }
+    const files = [...(e.target.files || [])];
+    if (!files.length) return;
+    let n = 0; const bad = [];
+    for (const f of files) { try { n += await importRefs(await f.text()); } catch (err) { bad.push(`${f.name}: ${err.message}`); } }
+    ui.refMsg = bad.length ? `${n} referenser importerade. ${bad.join(' · ')}` : `${n} referenser importerade.`;
     app.render();
   };
   (root.querySelector('#ref-audio') || {}).onchange = async (e) => {

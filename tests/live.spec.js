@@ -211,3 +211,16 @@ test('🗑 i presetlistan tar bort en egen preset (inbyggda har ingen papperskor
   await page.getByRole('button', { name: 'Preset', exact: true }).click();
   await expect(page.locator('dialog.sheet').getByRole('option', { name: /Kvällsmix/ })).toHaveCount(0);
 });
+
+
+test('presets: flera filer kan importeras samtidigt', async ({ page }) => {
+  await page.goto('/?sim=1');
+  const { BUILTIN_PRESETS } = await import('../src/chain.js');
+  const mk = (id, name) => ({ name: `${name}.json`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'masterlab', version: 1, presets: [{ name, params: BUILTIN_PRESETS.find((p) => p.id === id).params }] })) });
+  await page.getByRole('button', { name: 'Hantera presets' }).click();
+  await page.locator('#p-import').setInputFiles([mk('jazz', 'Min jazz'), mk('rock', 'Min rock')]);
+  await expect(page.locator('#msg')).toContainText('2 presets importerade');
+  await page.getByRole('button', { name: 'Preset', exact: true }).click();
+  await expect(page.locator('dialog.sheet')).toContainText('Min jazz');
+  await expect(page.locator('dialog.sheet')).toContainText('Min rock');
+});

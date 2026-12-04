@@ -86,3 +86,16 @@ test('referenser: döp om, ta bort, exportera och importera', async ({ page }) =
   await expect(page.locator('#refmsg')).toHaveText('1 referenser importerade.');
   await expect(page.locator('#refs')).toContainText('Ref B');
 });
+
+
+test('referenser: flera filer kan importeras samtidigt', async ({ page }) => {
+  await page.goto('/?sim=1&mic=1&view=analys');
+  const bands = Array.from({ length: 24 }, (_, i) => -20 - i * 0.5);
+  const mk = (name) => ({ name: `${name}.json`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'masterlab', kind: 'referenser', version: 1, refs: [{ name, profile: { bands, level: -16, crest: 9 } }] })) });
+  await block(page, 'referenser');
+  await page.locator('#ref-import').setInputFiles([mk('Ref X'), mk('Ref Y'), { name: 'fel.json', mimeType: 'application/json', buffer: Buffer.from('{}') }]);
+  await expect(page.locator('#refmsg')).toContainText('2 referenser importerade');
+  await expect(page.locator('#refmsg')).toContainText('fel.json');
+  await expect(page.locator('#refs')).toContainText('Ref X');
+  await expect(page.locator('#refs')).toContainText('Ref Y');
+});

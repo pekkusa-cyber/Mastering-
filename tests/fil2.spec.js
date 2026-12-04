@@ -538,3 +538,24 @@ test('Spara i Mina inställningar: syns i Huvudpreset bland de inbyggda, går at
   await page.keyboard.press('Escape');
   await expect(page.locator('#f-preset')).not.toContainText('Varm kväll');
 });
+
+
+test('Importera flera inställningar samtidigt: alla hamnar i Mina inställningar och som versioner, felaktiga fil rapporteras', async ({ page }) => {
+  test.setTimeout(180000);
+  const { exportFileSettings, sanitizeFile, fileNeutral } = await import('../src/master.js');
+  const mk = (name, deEss) => ({ name: `${name}.json`, mimeType: 'application/json', buffer: Buffer.from(exportFileSettings({ name, params: sanitizeFile({ ...fileNeutral(), deEss }), enabled: {}, presetId: '' })) });
+  await page.goto('/?sim=1&view=fil');
+  await loadSong(page, 'a.wav');
+  await page.locator('#f-song').click();
+  await page.locator('#f-import').setInputFiles([mk('Version C', 30), mk('Version D', 40), mk('Version E', 50), { name: 'fel.json', mimeType: 'application/json', buffer: Buffer.from('{"foo":1}') }]);
+  await expect(page.locator('#f-importmsg')).toContainText('3 inställningar importerade');
+  await expect(page.locator('#f-importmsg')).toContainText('fel.json');
+  await expect(page.locator('[data-cslot]')).toHaveCount(4); // Original + 3 versioner
+  await page.locator('#f-mode-exit').click();
+  await page.locator('#f-preset').click();
+  const list = page.locator('dialog[open] .popt');
+  for (const n of ['Version C', 'Version D', 'Version E']) await expect(list.filter({ hasText: n })).toHaveCount(1);
+  await page.locator('dialog[open] .popt', { hasText: 'Version D' }).click();
+  await block(page, 'quick');
+  await expect(page.locator('#f-deEss')).toHaveValue('40');
+});

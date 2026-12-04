@@ -660,7 +660,7 @@ async function presetMenu() {
       <button class="btn wide" data-act="rename" ${user ? '' : 'disabled'}>Döp om</button>
       <button class="btn wide" data-act="delete" ${user ? '' : 'disabled'}>Ta bort</button>
       <button class="btn wide" data-act="export" ${ui.userPresets.length ? '' : 'disabled'}>Exportera mina (${ui.userPresets.length})</button>
-      <label class="btn wide file">Importera<input type="file" id="p-import" accept=".json,application/json" hidden></label>
+      <label class="btn wide file">Importera<input type="file" id="p-import" accept=".json,application/json" multiple hidden></label>
     </div>
     <p class="hint small">Inbyggda presets kan inte döpas om eller tas bort – spara en kopia med "Spara som". Avslagna delar sparas som neutrala.</p>`);
   const done = () => { d.close(); app.render(); };
@@ -700,14 +700,13 @@ async function presetMenu() {
     app.render();
   };
   d.querySelector('#p-import').onchange = async (e) => {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    try {
-      const before = ui.userPresets.length;
-      ui.userPresets = importPresets(ui.userPresets, await f.text());
-      await save('presets', ui.userPresets);
-      say(`${ui.userPresets.length - before} presets importerade.`);
-    } catch (err) { say(err.message); }
+    const files = [...(e.target.files || [])];
+    if (!files.length) return;
+    const before = ui.userPresets.length, bad = [];
+    for (const f of files) { try { ui.userPresets = importPresets(ui.userPresets, await f.text()); } catch (err) { bad.push(`${f.name}: ${err.message}`); } }
+    await save('presets', ui.userPresets);
+    const n = ui.userPresets.length - before;
+    say(bad.length ? `${n} presets importerade. ${bad.join(' · ')}` : `${n} presets importerade.`);
     done();
   };
 }

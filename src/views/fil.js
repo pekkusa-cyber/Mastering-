@@ -597,6 +597,7 @@ function compareView() {
   const slots = [{ id: 'orig', name: 'Original', sub: 'orörd' }, ...songVersions().map((v) => ({ id: v.id, name: v.name, sub: v.lufs != null ? `${v.lufs.toFixed(1)} LUFS` : '' }))];
   const order = c.blind ? c.order : slots.map((s) => s.id);
   return `<div class="spanel fmode" id="spanel"><div class="phead"><b>Jämför</b>${infoBtn('compare')}<span class="grow"></span><button class="btn small" id="f-mode-exit">Stäng</button></div>
+    ${F.importMsg ? `<p class="hint small ok" id="f-importmsg">${esc(F.importMsg)}</p>` : ''}
     <div class="cslots">${order.map((id, i) => {
       const s = slots.find((x) => x.id === id); if (!s) return '';
       const label = c.blind && !c.revealed ? `? ${i + 1}` : s.name;
@@ -896,7 +897,7 @@ function songSheet() {
       <button class="btn wide" data-fmode="compare" ${F.input ? '' : 'disabled'}>⚖ Jämför versioner (loop, blindtest)</button>
       <button class="btn wide" data-fmode="album">💿 Album – flera låtar</button>
       <button class="btn wide" id="f-fresh2" ${F.input ? '' : 'disabled'}>↺ Börja om med orörd låt</button>
-      <label class="btn wide file ${F.input ? '' : 'disabled'}" id="f-import-lbl">⤒ Importera inställning<input type="file" id="f-import" accept=".json,application/json" hidden ${F.input ? '' : 'disabled'}></label>
+      <label class="btn wide file ${F.input ? '' : 'disabled'}" id="f-import-lbl">⤒ Importera inställning<input type="file" id="f-import" accept=".json,application/json" multiple hidden ${F.input ? '' : 'disabled'}></label>
       <button class="btn wide" id="f-export-set" ${F.input ? '' : 'disabled'}>⤓ Spara inställning</button>
       ${F.input ? '<button class="btn wide ghost" id="f-forget">Glöm låten</button>' : ''}
     </div><p class="hint small" data-testid="impmsg"></p>`, { cls: 'songsheet' });
@@ -904,18 +905,24 @@ function songSheet() {
   d.querySelectorAll('[data-fmode]').forEach((b) => { b.onclick = () => { d.close(); F.mode = b.dataset.fmode; F.assistStep = F.input ? 2 : 1; if (F.mode === 'compare') F.compare = { on: null }; app.render(); }; });
   d.querySelector('#f-fresh2').onclick = () => { d.close(); freshStart(); };
   d.querySelector('#f-import').onchange = async (e) => {
-    const f = e.target.files?.[0]; if (!f) return;
-    try {
-      const s = parseFileSettings(await f.text());
-      pushUndo();
-      Object.assign(F, { params: { ...s.params, target: s.params.target }, enabled: s.enabled, presetId: s.presetId });
-      await saveVersion(s.name);
-      const mine = await addMyPreset(s.name, s.params, s.enabled);
-      F.presetId = mine.id;
-      d.close(); F.mode = 'compare'; F.compare = { on: null }; F.msg = '';
-      if (realtime) playParams(heard(), F.result?.drive ?? 0);
-      persist(); F.stale = !!F.result; app.render(); paramsChanged();
-    } catch (err) { d.querySelector('[data-testid=impmsg]').textContent = err.message; }
+    const files = [...(e.target.files || [])]; if (!files.length) return;
+    const msg = d.querySelector('[data-testid=impmsg]'), bad = [];
+    let last = null, n = 0;
+    for (const f of files) { // flera filer samtidigt: alla läggs i Mina inställningar och som versioner i Jämför
+      try {
+        const s = parseFileSettings(await f.text());
+        if (!last) pushUndo();
+        await saveVersion(s.name);
+        const mine = await addMyPreset(s.name, s.params, s.enabled);
+        last = { s, mine }; n++;
+      } catch (err) { bad.push(`${f.name}: ${err.message}`); }
+    }
+    if (!last) { msg.textContent = bad.join(' · ') || 'Ingen fil importerades.'; return; }
+    Object.assign(F, { params: { ...last.s.params, target: last.s.params.target }, enabled: last.s.enabled, presetId: last.mine.id });
+    F.importMsg = `${n} ${n === 1 ? 'inställning importerad' : 'inställningar importerade'}${bad.length ? ` (${bad.length} kunde inte läsas: ${bad.join(' · ')})` : ''} – de ligger i Mina inställningar och som versioner i Jämför.`;
+    d.close(); F.mode = 'compare'; F.compare = { on: null };
+    if (realtime) playParams(heard(), F.result?.drive ?? 0);
+    persist(); F.stale = !!F.result; app.render(); paramsChanged();
   };
   d.querySelector('#f-export-set').onclick = () => { d.close(); saveSettingsSheet(); };
   const fg = d.querySelector('#f-forget');
@@ -1130,7 +1137,7 @@ export function bindFil(root) {
   };
 
   // Lägen
-  (root.querySelector('#f-mode-exit') || {}).onclick = () => { F.mode = 'blocks'; F.compare = null; if (realtime) playParams(heard(), F.result?.drive ?? 0); applyAb(); app.render(); };
+  (root.querySelector('#f-mode-exit') || {}).onclick = () => { F.mode = 'blocks'; F.compare = null; F.importMsg = ''; if (realtime) playParams(heard(), F.result?.drive ?? 0); applyAb(); app.render(); };
   root.querySelectorAll('[data-astep]').forEach((b) => {
     b.onclick = async () => {
       const step = Number(b.dataset.astep);
