@@ -44,7 +44,7 @@ export function applyFileEnables(params, enabled = {}) {
   const p = structuredClone(sanitizeFile(params));
   const off = (k) => enabled[k] === false;
   // Snabb-reglagen läggs på först; därefter nollar de avstängda delarna sitt (så att t.ex. avslagen kompressor förblir av)
-  if (off('quick')) p.quick = quickNeutral();
+  if (off('quick')) { p.quick = quickNeutral(); p.qeq = p.qeq.map(() => 0); } // brytaren vid Snabb tar också bort Snabb-EQ:ts handjustering
   applyQuick(p);
   if (off('trim')) p.trim = 0;
   if (off('preEq')) p.preEq.forEach((b) => { b.gain = 0; });

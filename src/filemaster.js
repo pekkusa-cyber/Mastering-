@@ -20,6 +20,16 @@ export function renderInWorker(input, params, onProgress) {
   });
 }
 
+/** Rendering vid sidan om (egen worker, avbryter inte huvudrenderingen): bara drive behövs, t.ex. för att nivåmatcha Förinställt. */
+export function renderSide(input, params) {
+  const w = new Worker(new URL('./dsp/worker.js', import.meta.url), { type: 'module' });
+  return new Promise((resolve, reject) => {
+    w.onmessage = (e) => { const m = e.data; if (m.result) { w.terminate(); resolve({ drive: m.result.drive, metrics: m.result.metrics }); } if (m.error) { w.terminate(); reject(new Error(m.error)); } };
+    w.onerror = (e) => { w.terminate(); reject(new Error(e.message || 'Renderingen misslyckades.')); };
+    w.postMessage({ id: 1, channels: input.channels.map((c) => c.slice()), fs: input.fs, params });
+  });
+}
+
 export function cancelRender() { if (worker) { worker.terminate(); worker = null; job++; } }
 
 /** Två källor som spelar samtidigt; A/B växlar mjukt mellan dem (30 ms). */

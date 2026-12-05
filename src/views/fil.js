@@ -9,12 +9,12 @@ import { BUILTIN_PRESETS, EQ_CUTOFFS, MBC_CUTOFFS, MBC_NAMES, RANGES, PEQ_BANDS,
 import { FILE_RANGES, FILE_STAGES, MATCH_FREQS, TARGETS, applyFileEnables, fileCharacter, masterChecks, fileNeutral, liveToFile, sanitizeFile, exportFileSettings, parseFileSettings } from '../master.js';
 import { compareProfiles, matchEqCurve, profileFromChannels, toFileMatchEq, BAND_EDGES } from '../analysis.js';
 import { spectrumEqSvg, eqAxisHtml } from '../viz.js';
-import { QUICK_RANGES, QUICK_GROUPS, PUNCH_MODES, quickIsNeutral } from '../quick.js';
+import { QUICK_RANGES, QUICK_GROUPS, PUNCH_MODES, QEQ_BANDS, quickEqGains, quickIsNeutral, quickNeutral } from '../quick.js';
 import { currentRef, selectRef } from '../refs.js';
 import { ask, bindPicker, bindSliders, esc, fmtDb, getPath, infoBtn, picker, saveFile, lastSavedFile, saveAs, eqTipText, showEqTip, setPath, sheet, slider, soloBtn, split, toggle, vfader } from '../ui.js';
 import { spectrumSvg, bindSpectrum } from '../spectrum.js';
 import { decodeFile, mmss, resample } from '../audio.js';
-import { AbPlayer, RealtimePlayer, renderInWorker } from '../filemaster.js';
+import { AbPlayer, RealtimePlayer, renderInWorker, renderSide } from '../filemaster.js';
 import { encodeWav } from '../dsp/wav.js';
 import { truePeak } from '../dsp/truepeak.js';
 import { measure } from '../dsp/loudness.js';
@@ -34,7 +34,7 @@ const F = (ui.file = {
   enabled: {}, matchAmount: 70, result: null, rendering: false, progress: 0, msg: '', ab: 'master', matched: true, autoMatch: true,
   bits: 24, rate: 44100, exportMsg: '', versions: [], versionId: '', album: [], albumMsg: '', albumBusy: false,
   mode: 'blocks', graph: 'wave', quickTab: 'bas', eqView1: 'graphic', eqView2: 'graphic', eqSel: 2, compSel: 'all', fargSel: 'deEss',
-  solo: null, listen: null, delta: false, mono: false, sim: 'normal', loop: null, undo: [], meter: null,
+  hearBase: false, baseDrive: null, solo: null, listen: null, delta: false, mono: false, sim: 'normal', loop: null, undo: [], meter: null,
   assistStep: 1, assistPick: 'B', compare: null, saved: false,
 });
 load('fileVersions', []).then((v) => { F.versions = v; });
@@ -90,6 +90,8 @@ function syncModified() {
     if (m && !c) { c = document.createElement('small'); c.className = 'chg'; c.id = 'f-chg'; c.textContent = 'ändrad'; (pill.querySelector('.pv') || pill).after(c); } else if (!m && c) c.remove();
   }
   const r = document.getElementById('f-restore'); if (r) { r.disabled = !m; r.hidden = !m; }
+  const hb = document.getElementById('f-hear');
+  if (hb) { hb.hidden = !m; hb.disabled = !m; const on = m && !!F.hearBase; hb.setAttribute('aria-pressed', String(on)); hb.classList.toggle('on', on); hb.textContent = on ? 'Förinställt' : 'Mina ändringar'; }
 }
 /** Tillbaka till den valda inställningen (dina ändringar kastas, ↺ kan ångras). */
 function restoreBase() {
@@ -130,9 +132,26 @@ const SOLO_NAME = { trim: 'In', preEq: 'EQ 1', match: 'Match-EQ', mbc: 'Kompress
 const compareVersion = () => (F.mode === 'compare' && F.compare?.on && F.compare.on !== 'orig' ? F.versions.find((x) => x.id === F.compare.on) || null : null);
 /** En version som den hörs: dess egna inställningar, men låtens Match-EQ (referensen) hör till låten och gäller alla versioner. */
 const versionHeard = (v) => ({ ...applyFileEnables({ ...sanitizeFile(v.params), matchEq: F.params.matchEq }, { ...(v.enabled || {}), match: F.enabled.match }), inLufs: F.inLufs ?? null });
+/** Förinställt ⇄ Mina ändringar: lyssnar du på presetens egna värden (utan dina ändringar, men med låtens Match-EQ)? */
+const hearingBase = () => !!F.hearBase && !F.solo && isModified();
+const baseHeard = () => { const b = baseState(); return { ...applyFileEnables({ ...b.params, matchEq: F.params.matchEq }, { ...b.enabled, match: F.enabled.match }), inLufs: F.inLufs ?? null }; };
+const baseKey = () => JSON.stringify(baseHeard());
+/** Drive till spelaren: för Förinställt räknas den ut i bakgrunden (så nivån hålls lika), annars från senaste renderingen. */
+function curDrive() {
+  if (hearingBase()) {
+    const k = baseKey();
+    if (F.baseDrive?.key === k && F.baseDrive.drive != null) return F.baseDrive.drive;
+    if (F.input && F.baseDrive?.key !== k) {
+      F.baseDrive = { key: k, drive: null };
+      renderSide(F.input, baseHeard()).then((r) => { if (F.baseDrive?.key === k) { F.baseDrive.drive = r.drive; if (realtime && hearingBase() && baseKey() === k) playParams(heard(), r.drive); } }).catch(() => {});
+    }
+  }
+  return F.result?.drive ?? 0;
+}
 function heard() {
   const cv = compareVersion();
   if (cv) return versionHeard(cv); // Spela/Stopp i Jämför ska ge samma som versionsknappen – inte arbetskopian
+  if (hearingBase()) return baseHeard();
   if (!F.solo) return effective();
   const on = new Set(SOLO_STAGES[F.solo] || [F.solo]);
   const e = Object.fromEntries(FILE_STAGES.map((k) => [k, on.has(k) && en(k)]));
@@ -171,6 +190,7 @@ const abNoteHtml = () => {
   const h = abHelpers();
   return `<div class="abnote" id="f-abnote" role="status"><b>A · Originalet – orörd fil</b> Alla reglage är av.<span id="f-abhelp" class="abhelp">${h.length ? ` Lyssnar med: ${esc(h.join(', '))}.` : ''}</span><button type="button" class="btn small" id="f-to-b">Till B</button></div>`;
 };
+const baseNoteHtml = () => '<div class="abnote basenote" id="f-basenote" role="status"><b>Förinställt</b> Du hör presetens egna värden – dina ändringar är pausade.<button type="button" class="btn small" id="f-to-mine">Mina ändringar</button></div>';
 function updateAbNote() {
   const el = document.getElementById('f-abhelp');
   if (el) { const h = abHelpers(); el.textContent = h.length ? ` Lyssnar med: ${h.join(', ')}.` : ''; }
@@ -200,6 +220,7 @@ function sendMonitor() {
 // ---- Ångra ----
 let lastSnap = 0;
 function pushUndo() {
+  F.hearBase = false; syncModified(); // en ändring = tillbaka till Mina ändringar
   const now = Date.now();
   if (now - lastSnap > 1200) F.undo = [...F.undo, JSON.stringify({ params: F.params, enabled: F.enabled, presetId: F.presetId })].slice(-20);
   lastSnap = now;
@@ -247,7 +268,7 @@ async function freshStart() {
   pushUndo(); lastSnap = 0;
   Object.assign(F, { params: sanitizeFile({ ...fileNeutral(), target: F.params.target }), presetId: '', enabled: {}, versionId: '', compare: null, mode: 'blocks',
     mono: false, sim: 'normal', solo: null, listen: null, delta: false, loop: null, autoActions: null, autoTouched: false, fromLiveMsg: '' });
-  if (realtime) playParams(heard(), F.result?.drive ?? 0);
+  if (realtime) playParams(heard(), curDrive());
   persist(); F.stale = !!F.result; app.render();
   await doRender();
 }
@@ -271,7 +292,7 @@ let renderTimer = 0;
 function paramsChanged({ now = false } = {}) {
   F.params = sanitizeFile(F.params);
   F.rev = (F.rev || 0) + 1;
-  if (realtime) playParams(heard(), F.result?.drive ?? 0);
+  if (realtime) playParams(heard(), curDrive());
   if (F.listen) sendMonitor(); // solo/mute följer bandets frekvens och bredd när de ändras
   syncModified();
   persist();
@@ -387,6 +408,7 @@ const frow = (items) => `<div class="faders${items.length > 8 ? ' dense' : ''}" 
 const srows = (items) => `<div class="srows">${items.join('')}</div>`;
 const EQ_SHORT = ['60', '120', '250', '500', '1k', '3k', '8k', '20k'];
 const COMP_NAMES = ['Kick', 'Mellan', 'Närvaro', 'Luft'];
+const QEQ_LABELS = ['100', '190', '300', '600', '2,8k', '5,5k', '3,5k↑', '11k↑'];
 const PEQ_NAMES = ['Bas', 'Lågmitt', 'Mitt', 'Närvaro', 'Diskant'];
 const fsolo = (key, label) => soloBtn(key, F.solo === key, label);
 function areaBtns(area, label) {
@@ -416,9 +438,21 @@ const blockOn = (id) => ({
   comp: [0, 1, 2, 3].some((i) => en(`mbc${i}`)), eq2: en('postEq'), farg: ['deEss', 'glitter', 'width', 'glue'].some(en), lim: en('clip'), out: en('output'),
 }[id]);
 
+/** Rad i detaljpanelerna: vilka Snabb-reglage som just nu ligger ovanpå (så att man vet varför värdena hörs annorlunda än reglagen visar). */
+const QUICK_NAMES = { bas: 'Bas', lagmid: 'Rensa lågmid', tajthet: 'Basens tajthet', basBredd: 'Bredd i basen', ton: 'Ton', varme: 'Värme', klarhet: 'Mixklarhet', luft: 'Luft', mjukhet: 'Mjukhet', vokal: 'Vokalfokus', styrka: 'Masteringstyrka', peak: 'Peak-kontroll', aterh: 'Återhämtning' };
+const QUICK_AFFECTS = { comp: ['tajthet', 'styrka', 'aterh', 'glue'], farg: ['mjukhet', 'basBredd', 'styrka', 'peak', 'glue'], lim: ['peak', 'styrka', 'glue'] };
+function quickHint(where) {
+  if (!en('quick')) return '';
+  const q = F.params.quick, on = QUICK_AFFECTS[where].filter((k) => (k === 'glue' ? q.glue !== 'balanced' : q[k] !== 0));
+  if (!on.length) return '';
+  const name = (k) => (k === 'glue' ? `Punch/Glue (${(PUNCH_MODES.find(([id]) => id === q.glue) || [, ''])[1]})` : QUICK_NAMES[k]);
+  return `<p class="hint small qhint" data-testid="qhint">Snabb påverkar den här delen: ${esc(on.map(name).join(', '))}. Reglagen visar presetens värde – Snabb ligger ovanpå.</p>`;
+}
+const quickAny = () => !quickIsNeutral(F.params.quick) || F.params.qeq.some((g) => g !== 0);
 const quickTouched = (g) => g.keys.some((k) => (k === 'glue' ? F.params.quick.glue !== 'balanced' : F.params.quick[k] !== 0));
 /** Pricken på flikarna (något är ändrat där) följer med medan man drar, utan att rita om panelen. */
 function refreshQuickTabs() {
+  const qc = typeof document !== 'undefined' && document.getElementById('f-quick-clear'); if (qc) qc.disabled = !quickAny();
   if (typeof document === 'undefined') return;
   document.querySelectorAll('[data-qtab]').forEach((b) => {
     const g = QUICK_GROUPS.find((x) => x.id === b.dataset.qtab), t = !!g && quickTouched(g);
@@ -446,7 +480,7 @@ function panelQuick() {
   const touched = quickTouched;
   const chips = `<div class="bandrow qtabs" role="tablist" aria-label="Snabb">${QUICK_GROUPS.map((g) => `<button class="chip${tab === g.id ? ' sel' : ''}${touched(g) ? ' touched' : ''}" role="tab" aria-selected="${tab === g.id}" data-qtab="${g.id}">${g.name}${touched(g) ? '<i aria-hidden="true"></i>' : ''}</button>`).join('')}</div>`;
   return `<div class="phead">${toggle('quick', en('quick'), 'Snabb-reglagen')}<b>Snabb</b>${infoBtn('fileQuick')}<span class="grow"></span>
-      <small class="dim trunc">${esc(p ? `Preset: ${p.name}` : 'Ingen preset')}</small></div>${chips}${srows(rows)}`;
+      <small class="dim trunc">${esc(p ? `Preset: ${p.name}` : 'Ingen preset')}</small><button class="btn small" id="f-quick-clear" ${quickAny() ? '' : 'disabled'} title="Nollställ alla Snabb-reglage (även Snabb-EQ:ts handjustering)">Nollställ Snabb</button></div>${chips}${srows(rows)}`;
 }
 function panelIn() {
   return `${fhead({ title: 'In', sub: 'först i kedjan', enableKey: 'trim', soloKey: 'trim' })}${srows([fpath('trim', 'In (lyft före kedjan)', FILE_RANGES.trim, 'trim')])}`;
@@ -478,13 +512,17 @@ function panelComp() {
     ? `<div class="bandrow"><small class="dim grow">Banden har olika värden. Reglagen visar medelvärdet och flyttar alla fyra band lika mycket – skillnaderna mellan dem behålls.</small>${infoBtn('compAll')}</div><div class="bandrow"><button class="btn small" id="f-mbc-equal">Gör alla band lika</button></div>`
     : `<div class="bandrow"><small class="dim grow">Alla fyra band har samma inställning – hela låten trycks ihop jämnt.</small>${infoBtn('compAll')}</div>`)
     : `<div class="bandrow"><small class="dim grow">${COMP_NAMES[i]}: ${bandLabel(MBC_CUTOFFS, i)}</small><span class="bms">${toggle(`mbc${i}`, en(`mbc${i}`), COMP_NAMES[i])}${areaBtns(`mbc:${i}`, COMP_NAMES[i])}${infoBtn('areaSolo')}</span></div>`;
-  return `${fhead({ title: 'Kompressor', enableKey: 'grp_comp', soloKey: 'mbc', mod: 'comp' })}${chips}${head}${srows(rows)}`;
+  return `${fhead({ title: 'Kompressor', enableKey: 'grp_comp', soloKey: 'mbc', mod: 'comp' })}${chips}${head}${quickHint('comp')}${srows(rows)}`;
 }
 function panelEq2() {
-  const graphic = F.eqView2 === 'graphic', sel = F.eqSel, b = PEQ_BANDS[sel];
+  const graphic = F.eqView2 === 'graphic', qv = F.eqView2 === 'quick', sel = F.eqSel, b = PEQ_BANDS[sel];
   const chips = `<div class="bandrow"><button class="chip${graphic ? ' sel' : ''}" data-feq2="graphic">8 band</button>
-    ${PEQ_NAMES.map((n, k) => `<button class="chip${!graphic && k === sel ? ' sel' : ''}" data-feq2="${k}">${n}</button>`).join('')}</div>`;
-  const body = graphic
+    ${PEQ_NAMES.map((n, k) => `<button class="chip${!graphic && !qv && k === sel ? ' sel' : ''}" data-feq2="${k}">${n}</button>`).join('')}<button class="chip${qv ? ' sel' : ''}" data-feq2="quick">Snabb-EQ</button></div>`;
+  const fromQ = quickEqGains(F.params.quick);
+  const body = qv
+    ? `<div class="bandrow"><small class="dim grow">Finjustera det Snabb-reglagen gör i klangen. Värdet du sätter läggs ovanpå Snabb.${fromQ.some((g) => g) ? ` Från Snabb nu: ${fromQ.map((g, k) => `${QEQ_LABELS[k]} ${g > 0 ? '+' : ''}${g.toFixed(1)}`).filter((_, k) => fromQ[k]).join(' · ')} dB.` : ''}</small>${infoBtn('fileQeq')}</div>
+      ${frow(QEQ_BANDS.map((_, k) => fvpath(`qeq.${k}`, QEQ_LABELS[k], QEQ_LABELS[k], RANGES.eqGain, 'fileQeq', null)))}`
+    : graphic
     ? frow(EQ_CUTOFFS.map((_, k) => fvpath(`postEq.${k}.gain`, bandLabel(EQ_CUTOFFS, k), EQ_SHORT[k], RANGES.eqGain, `postEq.${k}.gain`, `postEq:${k}`)))
     : `<div class="bandrow"><small class="dim grow">${PEQ_NAMES[sel]} – ${b.type === 'peaking' ? 'runt frekvensen' : sel === 0 ? 'allt under frekvensen' : 'allt över frekvensen'}</small>
         <span class="bms">${areaBtns(`peq:${sel}`, PEQ_NAMES[sel])}${infoBtn('areaSolo')}</span></div>
@@ -506,10 +544,10 @@ function panelFarg() {
       fpath('glue.makeup', 'Lyft efter', FILE_RANGES.glueMakeup, 'glue.makeup')]),
   }[s];
   const name = { deEss: 'S-ljud', glitter: 'Mjuk topp', width: 'Bredd', glue: 'Lim' }[s];
-  return `${fhead({ title: 'Färg', sub: 'polering efter EQ 2', soloKey: s, mod: 'farg', right: infoBtn('farg') })}${chips}<div class="bandrow"><small class="dim grow">${name}</small></div>${body}`;
+  return `${fhead({ title: 'Färg', sub: 'polering efter EQ 2', soloKey: s, mod: 'farg', right: infoBtn('farg') })}${chips}${quickHint('farg')}<div class="bandrow"><small class="dim grow">${name}</small></div>${body}`;
 }
 function panelLim() {
-  return `${fhead({ title: 'Limiter', sub: 'alltid på (true peak)', mod: 'lim', right: infoBtn('sec_limiter') })}
+  return `${fhead({ title: 'Limiter', sub: 'alltid på (true peak)', mod: 'lim', right: infoBtn('sec_limiter') })}${quickHint('lim')}
     ${srows([fpath('clip', 'Soft clip', FILE_RANGES.clip, 'clip', 'clip', fsolo('clip', 'Soft clip')), fpath('ceiling', 'Tak (true peak)', FILE_RANGES.ceiling, 'ceiling'),
       fpath('limRelease', 'Släpper (release)', FILE_RANGES.limRelease, 'limRelease'), ...(F.params.target === 'egen' ? [fpath('drive', 'Drive', FILE_RANGES.drive, 'drive')] : [])])}`;
 }
@@ -575,7 +613,7 @@ function meterPart() {
 function eqGraphHtml() {
   const b = fBlock(), p = heard(), zero = (a) => a.map((x) => ({ ...x, gain: 0 }));
   const shown = b === 'eq1' ? { ...p, postEq: zero(p.postEq), peq: zero(p.peq), qeq: (p.qeq || []).map(() => 0) } : b === 'eq2' ? { ...p, preEq: zero(p.preEq) } : p;
-  const handles = b === 'eq2' && F.eqView2 !== 'graphic' ? p.peq.map((x, i) => ({ f: x.freq, gain: x.gain, sel: i === F.eqSel, off: !en('peq') || !en(`peq${i}`) })) : [];
+  const handles = b === 'eq2' && F.eqView2 === 'peq' ? p.peq.map((x, i) => ({ f: x.freq, gain: x.gain, sel: i === F.eqSel, off: !en('peq') || !en(`peq${i}`) })) : [];
   return `<div class="scrbox eqgraph" data-screen="fil-eq">${spectrumEqSvg({ bands: F.profile?.bands, edges: BAND_EDGES, p: shown, handles, H: 240, W: 380 })}${eqAxisHtml()}</div>`;
 }
 const refreshEqGraph = () => { const el = document.getElementById('feq'); if (el) el.innerHTML = eqGraphHtml(); };
@@ -631,6 +669,7 @@ function subbar() {
   </div>
   <div class="subbar fpreset">
     <button class="pp fpre" id="f-preset" aria-label="Huvudpreset" aria-haspopup="listbox" title="Huvudpreset – hela kedjan"><span class="ico">${PRESET_ICONS[F.presetId] || (presetOf(F.presetId) ? '⭐' : '🎛️')}</span><small class="dim">Huvudpreset</small><b class="pv trunc">${esc(presetOf(F.presetId)?.name || 'Ingen preset')}</b>${isModified() ? '<small class="chg" id="f-chg">ändrad</small>' : ''}▾</button>
+    <button class="btn small hearbtn${isModified() && F.hearBase ? ' on' : ''}" id="f-hear" aria-pressed="${isModified() && !!F.hearBase}" ${isModified() ? '' : 'disabled hidden'} title="Lyssna på presetens egna värden eller på dina ändringar">${isModified() && F.hearBase ? 'Förinställt' : 'Mina ändringar'}</button>
     <button class="btn small" id="f-restore" ${isModified() ? '' : 'disabled hidden'} aria-label="Återställ ändringar" title="Tillbaka till den valda inställningen">↺</button>
     <button class="btn small primary" id="f-auto" ${F.input && F.result ? '' : 'disabled'} aria-label="Automastra">✨ Auto</button>
   </div>`;
@@ -726,7 +765,7 @@ export function filView() {
     return `${subbar()}<div class="split" data-split="fil"><div class="stop fil" id="stop">${top}</div>${view}</div>`;
   }
   const panels = { quick: panelQuick, in: panelIn, eq1: panelEq1, comp: panelComp, eq2: panelEq2, farg: panelFarg, lim: panelLim, out: panelOut };
-  const panel = `${F.fromLiveMsg ? `<p class="hint small ok" id="f-fromlive">${esc(F.fromLiveMsg)}</p>` : ''}${F.input ? abNoteHtml() : ''}${panels[b]()}`;
+  const panel = `${F.fromLiveMsg ? `<p class="hint small ok" id="f-fromlive">${esc(F.fromLiveMsg)}</p>` : ''}${F.input ? abNoteHtml() + baseNoteHtml() : ''}${panels[b]()}`;
   F.fromLiveMsg = '';
   return `${subbar()}${split({ view: 'fil', top, blocks: F_BLOCKS.map((x) => ({ ...x, dot: blockOn(x.id) })), active: b, panel, topCls: 'fil' })}`;
 }
@@ -953,7 +992,7 @@ async function runAuto({ target = F.params.target === 'hog' ? 'hog' : 'streaming
   pushUndo(); lastSnap = 0;
   const r = autoMaster({ profile: F.profile, stereo: F.result?.originalStereo || null, ref: refProfile(), style: F.auto.style, strength: F.auto.strength, target, edges: F.edges });
   F.params = r.params; F.presetId = r.presetId; F.enabled = {}; F.versionId = ''; F.autoActions = r.actions;
-  if (realtime) playParams(heard(), F.result?.drive ?? 0);
+  if (realtime) playParams(heard(), curDrive());
   persist();
   app.render();
   await doRender();
@@ -1021,7 +1060,7 @@ function songSheet() {
     Object.assign(F, { params: { ...last.s.params, matchEq: F.params.matchEq }, enabled: last.s.enabled, presetId: last.mine.id });
     F.importMsg = `${n} ${n === 1 ? 'inställning importerad' : 'inställningar importerade'}${bad.length ? ` (${bad.length} kunde inte läsas: ${bad.join(' · ')})` : ''} – de ligger i Mina inställningar och som versioner i Jämför.`;
     d.close(); F.mode = 'compare'; F.compare = { on: null };
-    if (realtime) playParams(heard(), F.result?.drive ?? 0);
+    if (realtime) playParams(heard(), curDrive());
     persist(); F.stale = !!F.result; app.render(); paramsChanged();
   };
   d.querySelector('#f-export-set').onclick = () => { d.close(); saveSettingsSheet(); };
@@ -1109,7 +1148,7 @@ async function playToggle(root) {
   else {
     await pauseLive();
     setFilePlaying(true);
-    if (realtime) playParams(heard(), F.result?.drive ?? 0);
+    if (realtime) playParams(heard(), curDrive());
     applyAb(); sendMonitor();
     await player.play();
     clearInterval(ticker);
@@ -1139,16 +1178,22 @@ export function bindFil(root) {
   (root.querySelector('#f-file-auto') || {}).onchange = (e) => { const f = e.target.files?.[0]; if (f) { F.autoPending = true; openSong(f); } };
   (root.querySelector('#f-auto') || {}).onclick = () => autoSheet();
   (root.querySelector('#f-restore') || {}).onclick = () => restoreBase();
+  (root.querySelector('#f-quick-clear') || {}).onclick = () => { pushUndo(); F.params.quick = quickNeutral(); F.params.qeq = F.params.qeq.map(() => 0); F.versionId = ''; app.render(); paramsChanged(); };
+  const toggleHear = (on) => { F.hearBase = on; syncModified(); if (realtime) playParams(heard(), curDrive()); };
+  (root.querySelector('#f-hear') || {}).onclick = () => toggleHear(!F.hearBase);
+  (root.querySelector('#f-to-mine') || {}).onclick = () => toggleHear(false);
   const a0 = root.querySelector('#f-assist0');
   if (a0) a0.onclick = () => { F.mode = 'assist'; F.assistStep = 1; app.render(); };
   root.querySelectorAll('[data-target]').forEach((b) => {
     b.onclick = () => { pushUndo(); F.params.target = b.dataset.target; F.params = sanitizeFile(F.params); app.render(); paramsChanged(); };
   });
   bindPicker(root, 'f-preset', () => ({ title: 'Huvudpreset – hela kedjan', value: F.presetId, groups: filPresetGroups(), onDelete: async (id) => { const ok = String(id).startsWith('my:') ? await removeMyPreset(id) : await removeUserPreset(id); if (ok) { persist(); app.render(); } return ok; } }), (v) => { // (ritar om under listan så att raden bakom visar rätt namn)
+    const hb = F.hearBase;
     pushUndo();
+    F.hearBase = hb; // man kan byta preset medan man hör Förinställt
     F.presetId = v;
-    const matchEq = F.params.matchEq;
-    F.params = { ...presetFileParams(), matchEq };
+    const matchEq = F.params.matchEq, { quick, qeq } = F.params; // Snabb följer med när man byter preset (Nollställ Snabb tar bort den)
+    F.params = { ...presetFileParams(), matchEq, quick, qeq };
     F.enabled = { ...baseState().enabled }; // presetens egna på/av (en egen inställning tar med sina; en inbyggd slår på allt)
     F.versionId = '';
     app.render();
@@ -1195,7 +1240,7 @@ export function bindFil(root) {
   root.querySelectorAll('[data-qtab]').forEach((b) => { b.onclick = () => { F.quickTab = b.dataset.qtab; F.quickPicked = true; F.lastBlock = null; app.render(); }; });
   root.querySelectorAll('[data-qg]').forEach((b) => { b.onclick = () => { pushUndo(); F.params.quick = { ...F.params.quick, glue: b.dataset.qg }; F.versionId = ''; app.render(); paramsChanged(); }; });
   root.querySelectorAll('[data-feq1]').forEach((b) => { b.onclick = () => { F.eqView1 = b.dataset.feq1; app.render(); }; });
-  root.querySelectorAll('[data-feq2]').forEach((b) => { b.onclick = () => { if (b.dataset.feq2 === 'graphic') F.eqView2 = 'graphic'; else { F.eqView2 = 'peq'; F.eqSel = Number(b.dataset.feq2); } app.render(); }; });
+  root.querySelectorAll('[data-feq2]').forEach((b) => { b.onclick = () => { if (b.dataset.feq2 === 'graphic' || b.dataset.feq2 === 'quick') F.eqView2 = b.dataset.feq2; else { F.eqView2 = 'peq'; F.eqSel = Number(b.dataset.feq2); } app.render(); }; });
   root.querySelectorAll('[data-fcomp]').forEach((b) => { b.onclick = () => { F.compSel = b.dataset.fcomp === 'all' ? 'all' : Number(b.dataset.fcomp); app.render(); }; });
   root.querySelectorAll('[data-ffarg]').forEach((b) => { b.onclick = () => { F.fargSel = b.dataset.ffarg; app.render(); }; });
   root.querySelectorAll('[data-fgraph]').forEach((b) => { b.onclick = () => { F.graph = b.dataset.fgraph; F.autoEq = false; app.render(); }; });
@@ -1243,7 +1288,7 @@ export function bindFil(root) {
   (root.querySelector('#f-mode-exit') || {}).onclick = () => {
     const cv = F.mode === 'compare' && F.compare?.on && F.compare.on !== 'orig' ? F.versions.find((x) => x.id === F.compare.on) : null;
     if (cv && !isModified()) { pushUndo(); adoptVersion(cv); paramsChanged(); } // det du lyssnade på är det du fortsätter med – men aldrig över ändringar du gjort
-    F.mode = 'blocks'; F.compare = null; F.importMsg = ''; if (realtime) playParams(heard(), F.result?.drive ?? 0); applyAb(); app.render(); };
+    F.mode = 'blocks'; F.compare = null; F.importMsg = ''; if (realtime) playParams(heard(), curDrive()); applyAb(); app.render(); };
   root.querySelectorAll('[data-astep]').forEach((b) => {
     b.onclick = async () => {
       const step = Number(b.dataset.astep);
@@ -1271,7 +1316,7 @@ export function bindFil(root) {
       const id = b.dataset.cslot;
       F.compare = { ...F.compare, on: id };
       if (id === 'orig') F.ab = 'orig';
-      else { F.ab = 'master'; if (realtime) playParams(heard(), F.result?.drive ?? 0); }
+      else { F.ab = 'master'; if (realtime) playParams(heard(), curDrive()); }
       applyAb();
       app.render();
     };

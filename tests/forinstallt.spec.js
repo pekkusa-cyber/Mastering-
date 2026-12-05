@@ -1,0 +1,80 @@
+// Snabb följer med preset, Nollställ Snabb, Förinställt ⇄ Mina ändringar och Snabb-EQ-fliken i EQ 2.
+import { test, expect } from '@playwright/test';
+import { block } from './helpers.js';
+import { wav, loadSong, setRange } from './filhelp.js';
+
+const heard = (page) => page.evaluate(() => JSON.parse(JSON.stringify(window.__filParams || null)));
+
+test('Snabb följer med när man byter preset, Nollställ Snabb tar bort den', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto('/?sim=1&view=fil');
+  await loadSong(page, 'a.wav', wav(2));
+  await block(page, 'quick');
+  await expect(page.locator('#f-quick-clear')).toBeDisabled();
+  await setRange(page.locator('#f-quick-bas'), 4);
+  await expect.poll(async () => (await heard(page)).qeq[0]).toBeGreaterThan(3);
+  await page.locator('#f-preset').click();
+  await page.locator('dialog.sheet').getByRole('option', { name: /Suno-fix/ }).click();
+  await expect.poll(async () => (await heard(page)).qeq[0]).toBeGreaterThan(3); // Snabb kvar
+  await block(page, 'quick');
+  await expect(page.locator('#f-quick-bas')).toHaveValue('4');
+  await expect(page.locator('#f-quick-clear')).toBeEnabled();
+  await page.locator('#f-quick-clear').click();
+  await expect.poll(async () => (await heard(page)).qeq.every((g) => g === 0)).toBe(true);
+  await expect(page.locator('#f-quick-bas')).toHaveValue('0');
+});
+
+test('Förinställt ⇄ Mina ändringar: presetens egna värden hörs, ändringarna finns kvar', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto('/?sim=1&view=fil');
+  await loadSong(page, 'a.wav', wav(2));
+  await expect(page.locator('#f-hear')).toBeHidden();
+  await block(page, 'quick');
+  await setRange(page.locator('#f-quick-bas'), 4);
+  await expect(page.locator('#f-hear')).toBeVisible();
+  await expect(page.locator('#f-hear')).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('#f-hear').click();
+  await expect(page.locator('#f-hear')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#f-basenote')).toBeVisible();
+  await expect.poll(async () => (await heard(page)).qeq.every((g) => g === 0)).toBe(true);
+  await page.locator('#f-to-mine').click();
+  await expect.poll(async () => (await heard(page)).qeq[0]).toBeGreaterThan(3);
+  await expect(page.locator('#f-quick-bas')).toHaveValue('4');
+  // en ändring tar dig tillbaka till Mina ändringar
+  await page.locator('#f-hear').click();
+  await expect(page.locator('#f-basenote')).toBeVisible();
+  await page.locator('#f-restore').click();
+  await expect(page.locator('#f-hear')).toBeHidden();
+});
+
+test('Snabb-EQ-fliken i EQ 2 finjusterar de åtta banden ovanpå Snabb; brytaren vid Snabb slår av dem', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto('/?sim=1&view=fil');
+  await loadSong(page, 'a.wav', wav(2));
+  await block(page, 'quick');
+  await setRange(page.locator('#f-quick-bas'), 2);
+  await block(page, 'eq2');
+  await page.locator('[data-feq2="quick"]').click();
+  await expect(page.locator('#spanel .vf, #spanel input[type=range]')).not.toHaveCount(0);
+  await expect(page.locator('#spanel')).toContainText('Från Snabb nu');
+  await setRange(page.locator('#f-qeq-0'), 3);
+  await expect.poll(async () => (await heard(page)).qeq[0]).toBeGreaterThan(4.5); // 2 från Snabb + 3 för hand
+  await block(page, 'quick');
+  await page.locator('[data-enable="quick"]').uncheck();
+  await expect.poll(async () => (await heard(page)).qeq.every((g) => g === 0)).toBe(true);
+});
+
+test('Kompr./Färg/Limiter visar vad Snabb påverkar', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto('/?sim=1&view=fil');
+  await loadSong(page, 'a.wav', wav(2));
+  await block(page, 'comp');
+  await expect(page.getByTestId('qhint')).toHaveCount(0);
+  await block(page, 'quick');
+  await page.locator('[data-qtab="dyn"]').click();
+  await setRange(page.locator('#f-quick-styrka'), 50);
+  await block(page, 'comp');
+  await expect(page.getByTestId('qhint')).toContainText('Masteringstyrka');
+  await block(page, 'lim');
+  await expect(page.getByTestId('qhint')).toContainText('Masteringstyrka');
+});

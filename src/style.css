@@ -1124,3 +1124,13 @@ dialog.songsheet .sh-danger { display: block; width: 100%; margin: 14px 0 2px; m
 .srow.qglue .phead { margin: 0 0 6px; }
 .srow.qglue .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; width: 100%; }
 .srow.qglue .seg button { min-width: 0; padding: 8px 2px; white-space: nowrap; }
+
+/* Förinställt ⇄ Mina ändringar: presetens egna värden hörs, reglagen pausas */
+.basenote { display: none; }
+#app:has(#f-hear[aria-pressed="true"]) .spanel:not(.fmode) > .basenote { display: flex; }
+#app:has(#f-hear[aria-pressed="true"]) .spanel:not(.fmode) > :not(.abnote):not(.bandrow):not(.phead) { opacity: .45; filter: grayscale(.8); pointer-events: none; user-select: none; }
+.hearbtn.on { color: var(--solo); border-color: var(--solo); }
+.qhint { margin: 0 0 6px; color: var(--dim); }
+.subbar.fpreset #f-hear { flex: 0 0 auto; height: 34px; font-size: 12px; padding: 0 10px; }
+.subbar.fpreset:has(#f-hear:not([hidden])) .pp .chg { display: none; } /* knappen bredvid säger redan att något är ändrat */
+@media (max-width: 380px) { .subbar.fpreset:has(#f-hear:not([hidden])) .pp > small.dim { display: none; } .subbar.fpreset #f-hear { padding: 0 8px; } }
