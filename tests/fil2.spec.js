@@ -7,8 +7,8 @@ test('på/av, solo på en del och M/S på ett band (bara i lyssningen)', async (
   await page.goto('/?sim=1&view=fil');
   await loadSong(page, 'brett.wav', wav(3, { wide: true }));
   await block(page, 'quick');
-  await page.getByLabel('S-ljud (de-esser) på/av').uncheck();
   await qt(page, 'f-deEss');
+  await page.getByLabel('S-ljud (de-esser) på/av').uncheck();
   await expect(page.locator('[data-sl="f-deEss"]')).toHaveClass(/off/);
   await block(page, 'out');
   await page.getByRole('button', { name: 'Slå på allt' }).click();
@@ -318,7 +318,7 @@ test('varje reglage i Fil gör sitt jobb: ändrar det som spelas (alla block och
   await page.goto('/?sim=1&view=fil');
   await loadSong(page);
   const fp = () => page.evaluate(() => JSON.stringify(window.__filParams));
-  const views = [['quick'], ['in'], ['eq1', '[data-feq1="graphic"]'], ['eq1', '[data-feq1="match"]'], ['comp', '[data-fcomp="all"]'],
+  const views = [['quick', '[data-qtab="bas"]'], ['quick', '[data-qtab="ton"]'], ['quick', '[data-qtab="rost"]'], ['quick', '[data-qtab="dyn"]'], ['in'], ['eq1', '[data-feq1="graphic"]'], ['eq1', '[data-feq1="match"]'], ['comp', '[data-fcomp="all"]'],
     ...[0, 1, 2, 3].map((i) => ['comp', `[data-fcomp="${i}"]`]), ['eq2', '[data-feq2="graphic"]'], ...[0, 1, 2, 3, 4].map((i) => ['eq2', `[data-feq2="${i}"]`]),
     ...['deEss', 'glitter', 'width', 'glue'].map((k) => ['farg', `[data-ffarg="${k}"]`]), ['lim'], ['out']];
   const dead = [];
@@ -331,7 +331,7 @@ test('varje reglage i Fil gör sitt jobb: ändrar det som spelas (alla block och
       const el = page.locator(`#${id}`);
       const before = await fp();
       const [min, max, val] = await el.evaluate((e) => [Number(e.min), Number(e.max), Number(e.value)]);
-      await setRange(el, val - min > max - val ? min + (max - min) * 0.1 : max - (max - min) * 0.1);
+      await setRange(el, id === 'f-quick-basBredd' || val - min > max - val ? min + (max - min) * 0.1 : max - (max - min) * 0.1); // Bredd i basen: bara mer mono ändrar något när basen redan är bred
       try { await expect.poll(fp, { timeout: 2000 }).not.toBe(before); } catch { dead.push(`${b}${sel || ''} ${id}`); }
       n++;
     }

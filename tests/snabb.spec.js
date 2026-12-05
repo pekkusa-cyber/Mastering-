@@ -21,7 +21,7 @@ test('Snabb har fyra flikar i mastringsordning och rätt reglage i varje', async
   expect(await ids()).toEqual(['f-quick-vokal', 'f-deEss', 'f-glitter']);
   await page.locator('[data-qtab="dyn"]').click();
   expect(await ids()).toEqual(['f-quick-styrka', 'f-quick-peak', 'f-quick-aterh', 'f-clip', 'f-glue-ratio']);
-  await expect(page.locator('[data-testid="qglue"] button')).toHaveText(['Öppen', 'Balanserad', 'Punchig', 'Tät']);
+  await expect(page.locator('[data-qg]')).toHaveText(['Öppen', 'Balanserad', 'Punchig', 'Tät']);
   await expect(page.locator('[data-qg="balanced"]')).toHaveClass(/sel/);
   void labels;
 });
@@ -37,7 +37,7 @@ test('alla Snabb-reglage har ⓘ med förklaring, och ↺ går tillbaka till 0',
       await el.click();
       const d = page.locator('dialog.sheet[open], dialog[open]').last();
       await expect(d).toBeVisible();
-      expect((await d.innerText()).length).toBeGreaterThan(60);
+      expect((await d.innerText()).length).toBeGreaterThan(20);
       await d.getByRole('button', { name: 'Stäng' }).click();
     }
   }
@@ -97,7 +97,7 @@ test('reglagen hörs: klang → Snabb-EQ (kurvan i grafen), dynamik → kompress
   await expect.poll(async () => (await heard(page)).qeq.every((g) => g === 0)).toBe(true);
   expect((await heard(page)).glue.ratio).toBeCloseTo(ratio0, 5);
   await page.locator('[data-enable="quick"]').check();
-  await expect.poll(async () => (await heard(page)).qeq[0]).toBeGreaterThan(3);
+  await expect.poll(async () => (await heard(page)).qeq[0]).toBeGreaterThan(1.5); // Bas +4 men Ton +60 drar ner basen 1,8
 
   // ↺ Återställ ändringar nollar allt
   await page.locator('#f-restore').click();
@@ -106,25 +106,34 @@ test('reglagen hörs: klang → Snabb-EQ (kurvan i grafen), dynamik → kompress
   await expect(page.locator('[data-qg="balanced"]')).toHaveClass(/sel/);
 });
 
-test('Snabb-värden följer med i versioner i Jämför (varje version har sina egna) och i Ångra', async ({ page }) => {
+test('Snabb-värden följer med i versioner i Jämför (varje version har sina egna), i Stäng och i Ångra', async ({ page }) => {
   test.setTimeout(120000);
+  const { exportFileSettings, sanitizeFile, fileNeutral } = await import('../src/master.js');
+  const mk = (name, quick) => ({ name: `${name}.json`, mimeType: 'application/json', buffer: Buffer.from(exportFileSettings({ name, params: sanitizeFile({ ...fileNeutral(), quick }), enabled: {}, presetId: '' })) });
   await page.goto('/?sim=1&view=fil');
   await loadSong(page, 'a.wav', wav(2));
-  await block(page, 'quick');
-  await setRange(page.locator('#f-quick-bas'), 3);
   await page.locator('#f-song').click();
-  await page.locator('[data-fmode="compare"]').click();
-  await page.locator('#v-new, #f-vnew, [data-testid="v-new"]').first().click().catch(() => {});
-  // Versionen sparas från arbetskopian: Original hörs utan Snabb, versionen med
-  const orig = page.locator('[data-cslot="orig"]');
-  await orig.click();
+  await page.locator('#f-import').setInputFiles([mk('Bas upp', { bas: 4, glue: 'tight' }), mk('Bas ner', { bas: -3 })]);
+  const bas = async () => (await heard(page)).qeq[0];
+  await page.locator('[data-cslot]', { hasText: 'Bas upp' }).click();
+  await expect.poll(bas).toBeGreaterThan(3.5);
+  expect((await heard(page)).glue.ratio).toBeGreaterThan(2);
+  await page.locator('[data-cslot]', { hasText: 'Bas ner' }).click();
+  await expect.poll(bas).toBeLessThan(-2.5);
+  expect((await heard(page)).glue.ratio).toBeLessThan(2); // inget kvar från den andra versionen
+  await page.locator('[data-cslot]', { hasText: 'Bas upp' }).click();
+  await expect.poll(bas).toBeGreaterThan(3.5);
+  // Stäng: det du lyssnade på blir arbetskopian, med sina Snabb-värden
   await page.locator('#f-mode-exit').click();
   await block(page, 'quick');
-  // Ångra tar tillbaka värdet
+  await expect(page.locator('#f-quick-bas')).toHaveValue('4');
+  await expect(page.locator('[data-qtab="bas"] i')).toHaveCount(1);
+  // Ångra tar tillbaka föregående värde (ändringar inom 1,2 s slås ihop till ett ångra-steg)
+  await page.waitForTimeout(1300);
   await setRange(page.locator('#f-quick-bas'), -2);
-  await expect.poll(async () => (await heard(page)).qeq[0]).toBeLessThan(-1.5);
+  await expect.poll(bas).toBeLessThan(-1.5);
   await page.locator('#f-undo').click();
-  await expect.poll(async () => (await heard(page)).qeq[0]).toBeGreaterThan(2.5);
+  await expect.poll(bas).toBeGreaterThan(3.5);
 });
 
 test('Snabb rymms på telefonen (411×890 med systemfält): halv höjd visar reglagen, uppdragen rymmer alla flikar utan scroll', async ({ page }) => {

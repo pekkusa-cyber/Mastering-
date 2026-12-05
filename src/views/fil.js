@@ -416,6 +416,17 @@ const blockOn = (id) => ({
   comp: [0, 1, 2, 3].some((i) => en(`mbc${i}`)), eq2: en('postEq'), farg: ['deEss', 'glitter', 'width', 'glue'].some(en), lim: en('clip'), out: en('output'),
 }[id]);
 
+const quickTouched = (g) => g.keys.some((k) => (k === 'glue' ? F.params.quick.glue !== 'balanced' : F.params.quick[k] !== 0));
+/** Pricken på flikarna (något är ändrat där) följer med medan man drar, utan att rita om panelen. */
+function refreshQuickTabs() {
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll('[data-qtab]').forEach((b) => {
+    const g = QUICK_GROUPS.find((x) => x.id === b.dataset.qtab), t = !!g && quickTouched(g);
+    b.classList.toggle('touched', t);
+    const dot = b.querySelector('i');
+    if (t && !dot) b.insertAdjacentHTML('beforeend', '<i aria-hidden="true"></i>'); else if (!t && dot) dot.remove();
+  });
+}
 /** Snabb: fyra flikar i den ordning man mastrar – Bas → Ton → Röst → Dynamik. De nya reglagen (quick.js) ligger som ett lager ovanpå presetens värden. */
 function panelQuick() {
   const p = presetOf(F.presetId);
@@ -432,7 +443,7 @@ function panelQuick() {
     dyn: [q('styrka', 'Masteringstyrka', 'qStyrka'), q('peak', 'Peak-kontroll', 'qPeak'), q('aterh', 'Återhämtning', 'qAterh'), glueSeg,
       old('clip', 'Soft clip', FILE_RANGES.clip, 'clip', 'clip'), old('glue.ratio', 'Lim', FILE_RANGES.glueRatio, 'glueRatio', 'glue')],
   }[tab];
-  const touched = (g) => g.keys.some((k) => (k === 'glue' ? F.params.quick.glue !== 'balanced' : F.params.quick[k] !== 0));
+  const touched = quickTouched;
   const chips = `<div class="bandrow qtabs" role="tablist" aria-label="Snabb">${QUICK_GROUPS.map((g) => `<button class="chip${tab === g.id ? ' sel' : ''}${touched(g) ? ' touched' : ''}" role="tab" aria-selected="${tab === g.id}" data-qtab="${g.id}">${g.name}${touched(g) ? '<i aria-hidden="true"></i>' : ''}</button>`).join('')}</div>`;
   return `<div class="phead">${toggle('quick', en('quick'), 'Snabb-reglagen')}<b>Snabb</b>${infoBtn('fileQuick')}<span class="grow"></span>
       <small class="dim trunc">${esc(p ? `Preset: ${p.name}` : 'Ingen preset')}</small></div>${chips}${srows(rows)}`;
@@ -1155,7 +1166,7 @@ export function bindFil(root) {
     });
   }
   bindSliders(root, (kind, key, v) => {
-    if (kind === 'fpath') { pushUndo(); setPath(F.params, key, v); F.versionId = ''; paramsChanged(); if (eqTipText(key, F.params)) { showEqTip(eqTipText(key, F.params)); refreshEqGraph(); } }
+    if (kind === 'fpath') { pushUndo(); setPath(F.params, key, v); F.versionId = ''; paramsChanged(); if (key.startsWith('quick.')) refreshQuickTabs(); if (eqTipText(key, F.params)) { showEqTip(eqTipText(key, F.params)); refreshEqGraph(); } }
     if (kind === 'fmbcall') {
       // Hela låten: flytta alla band lika mycket från där de är (skillnaderna behålls)
       pushUndo();
