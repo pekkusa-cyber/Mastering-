@@ -258,8 +258,11 @@ export function eqTipText(key, p) {
   if (m) return `${m[1] === 'preEq' ? 'EQ 1' : 'EQ 2'} · ${EQ_HZ[+m[2]]} · ${sgn(p[m[1]][+m[2]].gain)} dB`;
   m = /^peq\.(\d)\.(freq|gain|q)$/.exec(key);
   if (m) { const b = p.peq[+m[1]]; return `EQ 2 ${PEQ_NAMN[+m[1]]} · ${hzTxt(b.freq)} · ${sgn(b.gain)} dB · Q ${String(b.q.toFixed(1)).replace('.', ',')}`; }
+  m = /^quick\.(bas|lagmid|ton|varme|klarhet|luft|mjukhet|vokal)$/.exec(key);
+  if (m) { const v = p.quick?.[m[1]] ?? 0, db = ['bas', 'lagmid', 'klarhet', 'luft'].includes(m[1]); return `Snabb · ${QUICK_NAMN[m[1]]} · ${db ? `${sgn(v)} dB` : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Math.round(v))}`}`; }
   return null;
 }
+const QUICK_NAMN = { bas: 'Bas', lagmid: 'Rensa lågmid', ton: 'Ton', varme: 'Värme', klarhet: 'Mixklarhet', luft: 'Luft', mjukhet: 'Mjukhet', vokal: 'Vokalfokus' };
 let tip = { text: '', until: 0 }, tipObs = null, tipTimer = 0;
 /** Lägger flaggan i grafen (#stop) om den ska synas och saknas – körs efter varje ritning, så att den överlever att grafen ritas om. */
 function ensureTip() {

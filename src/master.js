@@ -3,6 +3,7 @@
 //         → post-EQ → stereobredd → buss-kompressor (lim) → drive (auto mot mål-LUFS) → soft clipper
 //         → true-peak-limiter (lookahead, 4x) → utgång.
 import { EQ_CUTOFFS, MBC_CUTOFFS, RANGES, sanitize as sanitizeLive } from './chain.js';
+import { QEQ_BANDS, applyQuick, quickNeutral, sanitizeQuick } from './quick.js';
 
 export const MATCH_FREQS = [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
@@ -37,11 +38,14 @@ export const FILE_RANGES = {
 };
 
 /** Delar av filkedjan som kan slås av var för sig (av = neutral). Limitern är alltid på (taket ska hållas). */
-export const FILE_STAGES = ['trim', 'preEq', 'match', 'mbc0', 'mbc1', 'mbc2', 'mbc3', 'kick', 'postEq', 'deEss', 'glitter', 'width', 'glue', 'clip', 'output'];
+export const FILE_STAGES = ['trim', 'preEq', 'match', 'mbc0', 'mbc1', 'mbc2', 'mbc3', 'kick', 'postEq', 'deEss', 'glitter', 'width', 'glue', 'clip', 'quick', 'output'];
 
 export function applyFileEnables(params, enabled = {}) {
   const p = structuredClone(sanitizeFile(params));
   const off = (k) => enabled[k] === false;
+  // Snabb-reglagen läggs på först; därefter nollar de avstängda delarna sitt (så att t.ex. avslagen kompressor förblir av)
+  if (off('quick')) p.quick = quickNeutral();
+  applyQuick(p);
   if (off('trim')) p.trim = 0;
   if (off('preEq')) p.preEq.forEach((b) => { b.gain = 0; });
   if (off('match')) p.matchEq.forEach((b) => { b.gain = 0; });
@@ -77,6 +81,8 @@ export function fileNeutral() {
     fadeOut: 0,
     glue: { threshold: -18, ratio: 1, attack: 30, release: 200, makeup: 0 },
     clip: 0,
+    quick: quickNeutral(),
+    qeq: QEQ_BANDS.map(() => 0), // Snabb-EQ:ts bandgain – räknas fram av Snabb-reglagen (se quick.js), sparas aldrig för hand
     ceiling: -1,
     limRelease: 80,
     target: 'streaming',
@@ -113,6 +119,8 @@ export function sanitizeFile(p) {
       makeup: c(s.glue?.makeup, R.glueMakeup, n.glue.makeup),
     },
     clip: c(s.clip, R.clip, n.clip),
+    quick: sanitizeQuick(s.quick),
+    qeq: QEQ_BANDS.map((_, i) => c(s.qeq?.[i], RANGES.eqGain, 0)),
     ceiling: c(s.ceiling, R.ceiling, n.ceiling),
     limRelease: c(s.limRelease, R.limRelease, n.limRelease),
     target: TARGETS.some((t) => t.id === s.target) ? s.target : n.target,

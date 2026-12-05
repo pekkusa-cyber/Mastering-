@@ -1116,3 +1116,11 @@ dialog.songsheet .tile.wide .ti { margin: 0; }
 dialog.songsheet .tile.swap { border-color: var(--accent-line); background: var(--accent-soft); }
 dialog.songsheet .tile:disabled, dialog.songsheet .tile.disabled { opacity: .38; pointer-events: none; }
 dialog.songsheet .sh-danger { display: block; width: 100%; margin: 14px 0 2px; min-height: 44px; border: 0; background: none; color: #e58a8a; font: inherit; font-size: 14px; }
+
+/* Snabb (Fil): flikar Bas / Ton / Röst / Dynamik och Punch / Glue */
+.qtabs .chip { position: relative; }
+.qtabs .chip i { position: absolute; top: 5px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.srow.qglue { padding: 4px 0 2px; }
+.srow.qglue .phead { margin: 0 0 6px; }
+.srow.qglue .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; width: 100%; }
+.srow.qglue .seg button { min-width: 0; padding: 8px 2px; white-space: nowrap; }

@@ -2,6 +2,7 @@
 // Klangkurvan: heldragen = dina EQ-band (pre + post), streckad aqua = hörlurskorrigering.
 // Kompression: små diagram, ett per band (in-nivå → ut-nivå), så att färg inte behövs för att skilja banden.
 import { EQ_CUTOFFS, MBC_NAMES, peqDb } from './chain.js';
+import { quickEqDb } from './quick.js';
 import { gainComputer } from './dsp/dynamics.js';
 import { THIRD_OCTAVE } from './headphones.js';
 import { esc } from './ui.js';
@@ -132,7 +133,7 @@ export function spectrumEqSvg({ bands = null, edges = [], p, handles = [], H = 1
     }).join('');
   }
   const preF = smoothCurve(EQ_CUTOFFS, p.preEq.map((b) => b.gain)), postF = smoothCurve(EQ_CUTOFFS, p.postEq.map((b) => b.gain));
-  const main = fs.map((f) => preF(f) + postF(f) + peqDb(p.peq, f));
+  const main = fs.map((f) => preF(f) + postF(f) + peqDb(p.peq, f) + quickEqDb(p.qeq, f));
   const pts = main.map((v, i) => `${x(fs[i]).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
   const grid = [range, 0, -range].map((v) => `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? C.zero : C.grid}" ${v === 0 ? '' : 'stroke-dasharray="2 4"'}/>`).join('');
   // lodräta hjälplinjer vid de frekvenser som står som etiketter under grafen (eqAxisHtml)

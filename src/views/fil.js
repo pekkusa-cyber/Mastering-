@@ -9,6 +9,7 @@ import { BUILTIN_PRESETS, EQ_CUTOFFS, MBC_CUTOFFS, MBC_NAMES, RANGES, PEQ_BANDS,
 import { FILE_RANGES, FILE_STAGES, MATCH_FREQS, TARGETS, applyFileEnables, fileCharacter, masterChecks, fileNeutral, liveToFile, sanitizeFile, exportFileSettings, parseFileSettings } from '../master.js';
 import { compareProfiles, matchEqCurve, profileFromChannels, toFileMatchEq, BAND_EDGES } from '../analysis.js';
 import { spectrumEqSvg, eqAxisHtml } from '../viz.js';
+import { QUICK_RANGES, QUICK_GROUPS, PUNCH_MODES, quickIsNeutral } from '../quick.js';
 import { currentRef, selectRef } from '../refs.js';
 import { ask, bindPicker, bindSliders, esc, fmtDb, getPath, infoBtn, picker, saveFile, lastSavedFile, saveAs, eqTipText, showEqTip, setPath, sheet, slider, soloBtn, split, toggle, vfader } from '../ui.js';
 import { spectrumSvg, bindSpectrum } from '../spectrum.js';
@@ -32,7 +33,7 @@ const F = (ui.file = {
   name: '', input: null, profile: null, presetId: '', params: sanitizeFile(fileNeutral()),
   enabled: {}, matchAmount: 70, result: null, rendering: false, progress: 0, msg: '', ab: 'master', matched: true, autoMatch: true,
   bits: 24, rate: 44100, exportMsg: '', versions: [], versionId: '', album: [], albumMsg: '', albumBusy: false,
-  mode: 'blocks', graph: 'wave', eqView1: 'graphic', eqView2: 'graphic', eqSel: 2, compSel: 'all', fargSel: 'deEss',
+  mode: 'blocks', graph: 'wave', quickTab: 'bas', eqView1: 'graphic', eqView2: 'graphic', eqSel: 2, compSel: 'all', fargSel: 'deEss',
   solo: null, listen: null, delta: false, mono: false, sim: 'normal', loop: null, undo: [], meter: null,
   assistStep: 1, assistPick: 'B', compare: null, saved: false,
 });
@@ -411,18 +412,30 @@ const F_BLOCKS = [
 ];
 const fBlock = () => (F_BLOCKS.some((b) => b.id === ui.blocks?.fil) ? ui.blocks.fil : 'quick');
 const blockOn = (id) => ({
-  quick: ['kick', 'deEss', 'glitter', 'clip', 'glue', 'width'].some(en), in: en('trim'), eq1: en('preEq') || en('match'),
+  quick: ['kick', 'deEss', 'glitter', 'clip', 'glue', 'width', 'quick'].some(en), in: en('trim'), eq1: en('preEq') || en('match'),
   comp: [0, 1, 2, 3].some((i) => en(`mbc${i}`)), eq2: en('postEq'), farg: ['deEss', 'glitter', 'width', 'glue'].some(en), lim: en('clip'), out: en('output'),
 }[id]);
 
+/** Snabb: fyra flikar i den ordning man mastrar – Bas → Ton → Röst → Dynamik. De nya reglagen (quick.js) ligger som ett lager ovanpå presetens värden. */
 function panelQuick() {
   const p = presetOf(F.presetId);
-  const rows = [['kickPunch', 'Kick-anslag', FILE_RANGES.kickPunch, 'kickPunch', 'kick'], ['deEss', 'S-ljud (de-esser)', FILE_RANGES.deEss, 'fileDeEss', 'deEss'],
-    ['glitter', 'Mjuk topp', FILE_RANGES.glitter, 'fileGlitter', 'glitter'], ['clip', 'Soft clip', FILE_RANGES.clip, 'clip', 'clip'],
-    ['glue.ratio', 'Lim', FILE_RANGES.glueRatio, 'glueRatio', 'glue'], ['width', 'Stereobredd', FILE_RANGES.width, 'width', 'width']]
-    .map(([k, l, r, i, e]) => fpath(k, l, r, i, e, fsolo(e, l)));
-  return `<div class="phead"><b>Snabb</b>${infoBtn('fileQuick')}<span class="grow"></span>
-      <small class="dim trunc">${esc(p ? `Preset: ${p.name}` : 'Ingen preset')}</small></div>${srows(rows)}`;
+  const tab = QUICK_GROUPS.some((g) => g.id === F.quickTab) ? F.quickTab : 'bas';
+  const q = (k, label, info) => fpath(`quick.${k}`, label, QUICK_RANGES[k], info);
+  const old = (k, l, r, i, e) => fpath(k, l, r, i, e, fsolo(e, l));
+  const glueSeg = `<div class="srow qglue" data-testid="qglue"><div class="phead"><b>Punch / Glue</b>${infoBtn('qGlue')}</div>
+    <div class="seg" role="group" aria-label="Punch / Glue">${PUNCH_MODES.map(([v, l]) => `<button data-qg="${v}" class="${F.params.quick.glue === v ? 'sel' : ''}" aria-pressed="${F.params.quick.glue === v}">${l}</button>`).join('')}</div></div>`;
+  const rows = {
+    bas: [q('bas', 'Bas', 'qBas'), q('lagmid', 'Rensa lågmid', 'qLagmid'), q('tajthet', 'Basens tajthet', 'qTajthet'), q('basBredd', 'Bredd i basen', 'qBasBredd'),
+      old('kickPunch', 'Kick-anslag', FILE_RANGES.kickPunch, 'kickPunch', 'kick'), old('width', 'Stereobredd', FILE_RANGES.width, 'width', 'width')],
+    ton: [q('ton', 'Ton', 'qTon'), q('varme', 'Värme', 'qVarme'), q('klarhet', 'Mixklarhet', 'qKlarhet'), q('luft', 'Luft', 'qLuft'), q('mjukhet', 'Mjukhet', 'qMjukhet')],
+    rost: [q('vokal', 'Vokalfokus', 'qVokal'), old('deEss', 'S-ljud (de-esser)', FILE_RANGES.deEss, 'fileDeEss', 'deEss'), old('glitter', 'Mjuk topp', FILE_RANGES.glitter, 'fileGlitter', 'glitter')],
+    dyn: [q('styrka', 'Masteringstyrka', 'qStyrka'), q('peak', 'Peak-kontroll', 'qPeak'), q('aterh', 'Återhämtning', 'qAterh'), glueSeg,
+      old('clip', 'Soft clip', FILE_RANGES.clip, 'clip', 'clip'), old('glue.ratio', 'Lim', FILE_RANGES.glueRatio, 'glueRatio', 'glue')],
+  }[tab];
+  const touched = (g) => g.keys.some((k) => (k === 'glue' ? F.params.quick.glue !== 'balanced' : F.params.quick[k] !== 0));
+  const chips = `<div class="bandrow qtabs" role="tablist" aria-label="Snabb">${QUICK_GROUPS.map((g) => `<button class="chip${tab === g.id ? ' sel' : ''}${touched(g) ? ' touched' : ''}" role="tab" aria-selected="${tab === g.id}" data-qtab="${g.id}">${g.name}${touched(g) ? '<i aria-hidden="true"></i>' : ''}</button>`).join('')}</div>`;
+  return `<div class="phead">${toggle('quick', en('quick'), 'Snabb-reglagen')}<b>Snabb</b>${infoBtn('fileQuick')}<span class="grow"></span>
+      <small class="dim trunc">${esc(p ? `Preset: ${p.name}` : 'Ingen preset')}</small></div>${chips}${srows(rows)}`;
 }
 function panelIn() {
   return `${fhead({ title: 'In', sub: 'först i kedjan', enableKey: 'trim', soloKey: 'trim' })}${srows([fpath('trim', 'In (lyft före kedjan)', FILE_RANGES.trim, 'trim')])}`;
@@ -550,7 +563,7 @@ function meterPart() {
 /** EQ-grafen i Låt (som i Live): spektrum av låten + kurvan för det EQ-block som är valt, med Hz- och dB-axel. */
 function eqGraphHtml() {
   const b = fBlock(), p = heard(), zero = (a) => a.map((x) => ({ ...x, gain: 0 }));
-  const shown = b === 'eq1' ? { ...p, postEq: zero(p.postEq), peq: zero(p.peq) } : b === 'eq2' ? { ...p, preEq: zero(p.preEq) } : p;
+  const shown = b === 'eq1' ? { ...p, postEq: zero(p.postEq), peq: zero(p.peq), qeq: (p.qeq || []).map(() => 0) } : b === 'eq2' ? { ...p, preEq: zero(p.preEq) } : p;
   const handles = b === 'eq2' && F.eqView2 !== 'graphic' ? p.peq.map((x, i) => ({ f: x.freq, gain: x.gain, sel: i === F.eqSel, off: !en('peq') || !en(`peq${i}`) })) : [];
   return `<div class="scrbox eqgraph" data-screen="fil-eq">${spectrumEqSvg({ bands: F.profile?.bands, edges: BAND_EDGES, p: shown, handles, H: 240, W: 380 })}${eqAxisHtml()}</div>`;
 }
@@ -691,7 +704,8 @@ export function filView() {
   const b = fBlock();
   // Som i Live följer grafen blocket: i EQ 1/EQ 2 visas EQ-kurvan i stället för vågen, och vågen kommer tillbaka när man lämnar EQ
   if (F.lastBlock !== b) {
-    const isEq = b === 'eq1' || b === 'eq2';
+    const isEq = b === 'eq1' || b === 'eq2' || (b === 'quick' && F.quickPicked && F.quickTab !== 'dyn'); // Snabb: väljer man fliken Bas/Ton/Röst (klangreglage) visas kurvan, Dynamik visar vågen
+    if (b !== 'quick') F.quickPicked = false;
     if (isEq && F.graph === 'wave') { F.graph = 'eq'; F.autoEq = true; } else if (!isEq && F.autoEq && F.graph === 'eq') { F.graph = 'wave'; F.autoEq = false; }
     F.lastBlock = b;
   }
@@ -1167,6 +1181,8 @@ export function bindFil(root) {
   const dl = root.querySelector('#f-delta');
   if (dl) dl.onclick = () => { F.delta = !F.delta; sendMonitor(); app.render(); };
   // Val i blocken
+  root.querySelectorAll('[data-qtab]').forEach((b) => { b.onclick = () => { F.quickTab = b.dataset.qtab; F.quickPicked = true; F.lastBlock = null; app.render(); }; });
+  root.querySelectorAll('[data-qg]').forEach((b) => { b.onclick = () => { pushUndo(); F.params.quick = { ...F.params.quick, glue: b.dataset.qg }; F.versionId = ''; app.render(); paramsChanged(); }; });
   root.querySelectorAll('[data-feq1]').forEach((b) => { b.onclick = () => { F.eqView1 = b.dataset.feq1; app.render(); }; });
   root.querySelectorAll('[data-feq2]').forEach((b) => { b.onclick = () => { if (b.dataset.feq2 === 'graphic') F.eqView2 = 'graphic'; else { F.eqView2 = 'peq'; F.eqSel = Number(b.dataset.feq2); } app.render(); }; });
   root.querySelectorAll('[data-fcomp]').forEach((b) => { b.onclick = () => { F.compSel = b.dataset.fcomp === 'all' ? 'all' : Number(b.dataset.fcomp); app.render(); }; });

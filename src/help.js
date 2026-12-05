@@ -38,7 +38,7 @@ export const HELP = {
       Hörlurskorrigeringen (🎧) läggs i slutet av EQ 2, precis före limitern. <b>Snabb</b> är ingen del av kedjan utan en genväg som styr flera
       delar samtidigt, därför står den för sig.</p>
       <ul>
-        <li><b>Snabb</b> – sex reglage ovanpå presetten: Kick, Ljus, Tryck, Röst, S-ljud, Topp (mitten = presetten som den är).</li>
+        <li><b>Snabb</b> – sex reglage ovanpå presetten: Kick, Ljus, Tryck, Röst, S-ljud, Topp (mitten = presetten som den är). (Det här är Live; i Fil har Snabb fyra flikar, se Fil.)</li>
         <li><b>In</b> – ingångsförstärkning: hur hårt ljudet driver in i allt som följer.</li>
         <li><b>EQ 1</b> – åtta band före kompressorn (formar vad kompressorn reagerar på).</li>
         <li><b>Kompr.</b> (tryck) – fyra band: Kick, Mellan, Närvaro, Luft. Grafen visar hur mycket varje band trycks ner.
@@ -196,9 +196,14 @@ export const HELP = {
         <li><b>Mätare</b> – nivå, topp och hur mycket varje del sänker – just nu medan låten spelar, annars från senaste renderingen.</li>
       </ul>
       <h3>Blocken (ljudets ordning)</h3>
-      <p><b>Snabb</b> (genväg) | <b>In</b> → <b>EQ 1</b> (8 band, Match-EQ, Mot referens) → <b>Kompr.</b> (Hela låten eller ett band, Kick-anslag)
+      <p><b>Snabb</b> (genväg: fyra flikar Bas → Ton → Röst → Dynamik) | <b>In</b> → <b>EQ 1</b> (8 band, Match-EQ, Mot referens) → <b>Kompr.</b> (Hela låten eller ett band, Kick-anslag)
       → <b>EQ 2</b> (8 band och fem EQ-punkter) → <b>Färg</b> (S-ljud, Mjuk topp, Bredd, Lim) → <b>Limiter</b> (soft clip och true-peak-tak)
       → <b>Ut</b> (mål, utgång, fade in/ut, mätare). EQ har lodräta fadrar, allt annat vågräta reglage – som i Live.</p>
+      <p><b>Snabb</b> är det enklaste sättet att mastra: <b>Bas</b> (Bas, Rensa lågmid, Basens tajthet, Bredd i basen, Kick-anslag, Stereobredd), <b>Ton</b>
+      (Ton, Värme, Mixklarhet, Luft, Mjukhet), <b>Röst</b> (Vokalfokus, S-ljud, Mjuk topp) och <b>Dynamik</b> (Masteringstyrka, Peak-kontroll,
+      Återhämtning, Punch/Glue, Soft clip, Lim). Följ flikarna från vänster – bas först, dynamik sist. 0 är alltid orört: reglagen ligger ovanpå
+      presetens värden och rör inte EQ-fadrarna i de andra blocken (klangreglagen får ett eget EQ som syns i grafen). Brytaren vid Snabb slår av alla nya
+      reglage; en prick på fliken visar att något är ändrat där.</p>
       <ul>
         <li><b>S</b> på en del = bara den delen hörs. <b>M/S på ett band</b> = bara bandets frekvenser / utan dem. <b>Δ</b> på S-ljud = hör det som tas bort.
         En gul rad i grafen visar vad du lyssnar på – ✕ avslutar. Allt detta gäller bara lyssningen, aldrig exporten.</li>

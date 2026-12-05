@@ -119,6 +119,27 @@ test('det man hör i spelaren (B) är exakt det som renderas och exporteras (sam
   }
 });
 
+test('Snabb-reglagen: spelaren (B) och renderingen/exporten ger exakt samma ljud med Bas, Ton, Luft, tajthet och Punch/Glue påslagna', async () => {
+  const { renderMaster } = await import('../../src/dsp/render.js');
+  const { applyFileEnables, sanitizeFile } = await import('../../src/master.js');
+  const { quickNeutral } = await import('../../src/quick.js');
+  const src = song(4);
+  const raw = sanitizeFile({ ...liveToFile(BUILTIN_PRESETS.find((p) => p.id === 'suno-fix').params, {}, 'suno-fix'),
+    quick: { ...quickNeutral(), bas: 4, lagmid: -3, ton: 40, luft: 3, vokal: 50, tajthet: 60, styrka: 30, aterh: 40, peak: 30, basBredd: -50, mjukhet: 30, glue: 'punch' } });
+  const params = applyFileEnables(raw, {});
+  const r = renderMaster({ fs: FS, channels: src.map((c) => c.slice()) }, params);
+  const B = run('master', 1, { ...params, inLufs: r.original.integrated }, src, { drive: r.drive });
+  const lag = B.latency;
+  let e2 = 0, ref = 0;
+  for (let i = FS; i < src[0].length - FS / 2; i++) { const d = B.out[i] - r.channels[0][i - lag]; e2 += d * d; ref += r.channels[0][i - lag] ** 2; }
+  assert.ok(10 * Math.log10(e2 / ref + 1e-30) < -60, `spelaren avviker från exporten (${(10 * Math.log10(e2 / ref)).toFixed(1)} dB)`);
+  // och lagret hörs faktiskt: utan Snabb blir det ett annat ljud
+  const plain = renderMaster({ fs: FS, channels: src.map((c) => c.slice()) }, applyFileEnables({ ...raw, quick: quickNeutral() }, {}));
+  let dd = 0, pp = 0;
+  for (let i = FS; i < src[0].length - FS / 2; i++) { const d = r.channels[0][i] - plain.channels[0][i]; dd += d * d; pp += plain.channels[0][i] ** 2; }
+  assert.ok(10 * Math.log10(dd / pp) > -25, 'Snabb-reglagen ändrade nästan inget');
+});
+
 test('A är orörd: samma utsignal oavsett preset, reglage, drive och mål – bit för bit lika originalet (efter limiterns fördröjning)', () => {
   const src = song(4);
   const mk = (id, extra = {}) => liveToFile(BUILTIN_PRESETS.find((p) => p.id === id).params, extra, id);
