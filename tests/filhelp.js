@@ -28,3 +28,11 @@ export async function loadSong(page, name = 'a.wav', buffer = wav()) {
 export const setRange = (loc, v) => loc.evaluate((el, val) => { el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); }, String(v));
 /** Värdet i mätartabellen (rad, kolumn 1 = original, 2 = mastrad). */
 export const meterValue = async (page, row, col = 2) => Number((await page.getByTestId('meters').locator('tbody tr').nth(row).locator('td').nth(col - 1).textContent()).replace('+', ''));
+
+/** Snabb har flikar (Bas/Ton/Röst/Dynamik): öppnar fliken där reglaget id (t.ex. 'f-clip') ligger, om det inte redan syns. */
+const QTAB = { 'f-kickPunch': 'bas', 'f-width': 'bas', 'f-deEss': 'rost', 'f-glitter': 'rost', 'f-clip': 'dyn', 'f-glue-ratio': 'dyn' };
+export async function qt(page, id) {
+  if (await page.locator(`#${id}`).count()) return;
+  const chip = page.locator(`[data-qtab="${QTAB[id]}"]`);
+  if (await chip.count()) await chip.click();
+}

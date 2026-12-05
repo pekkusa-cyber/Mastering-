@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { block, go } from './helpers.js';
-import { wav, loadSong, setRange } from './filhelp.js';
+import { wav, loadSong, setRange, qt } from './filhelp.js';
 
 test('på/av, solo på en del och M/S på ett band (bara i lyssningen)', async ({ page }) => {
   test.setTimeout(120000);
@@ -8,12 +8,14 @@ test('på/av, solo på en del och M/S på ett band (bara i lyssningen)', async (
   await loadSong(page, 'brett.wav', wav(3, { wide: true }));
   await block(page, 'quick');
   await page.getByLabel('S-ljud (de-esser) på/av').uncheck();
+  await qt(page, 'f-deEss');
   await expect(page.locator('[data-sl="f-deEss"]')).toHaveClass(/off/);
   await block(page, 'out');
   await page.getByRole('button', { name: 'Slå på allt' }).click();
   await block(page, 'quick');
   await expect(page.getByLabel('S-ljud (de-esser) på/av')).toBeChecked();
   // Solo på en hel del
+  await qt(page, 'f-clip');
   await page.locator('[data-sl="f-clip"] .solo').click();
   await expect(page.getByTestId('listenbar')).toContainText('Solo: Soft clip');
   // M/S på ett band i EQ 1
@@ -56,6 +58,7 @@ test('Jämför: versioner, blindtest och Behåll', async ({ page }) => {
   await page.locator('dialog.ask').getByRole('button', { name: 'Spara' }).click();
   await page.getByRole('button', { name: 'Stäng' }).first().click(); // tillbaka till blocken
   await block(page, 'quick');
+  await qt(page, 'f-clip');
   await setRange(page.locator('#f-clip'), 5);
   await page.locator('#f-song').click();
   await page.getByRole('button', { name: /Jämför versioner/ }).click();
@@ -69,6 +72,7 @@ test('Jämför: versioner, blindtest och Behåll', async ({ page }) => {
   await page.locator('[data-cslot]', { hasText: 'Version A' }).click();
   await page.getByRole('button', { name: /Behåll/ }).click();
   await block(page, 'quick');
+  await qt(page, 'f-clip');
   await expect(page.locator('#f-clip')).toHaveValue('0'); // Version A sparades orörd
 });
 
@@ -86,6 +90,7 @@ test('Assistent: låt → mål → förslag → finjustera', async ({ page }) =>
   await page.locator('[data-apick="C"]').click();
   await page.locator('[data-astep="4"]').click();
   await block(page, 'quick');
+  await qt(page, 'f-clip');
   await expect(page.locator('#f-clip')).toHaveValue('3'); // C · Kraftig
 });
 
@@ -95,6 +100,7 @@ test('autosparning: låten och inställningarna finns kvar efter omstart', async
   await loadSong(page, 'sparad.wav', wav(3));
   await expect(page.locator('#f-saved')).toHaveText('✓'); // sparad på telefonen
   await block(page, 'quick');
+  await qt(page, 'f-clip');
   await setRange(page.locator('#f-clip'), 4);
   await page.waitForTimeout(800); // sparas lite fördröjt
   await page.goto('/?sim=1&view=fil');
@@ -102,6 +108,7 @@ test('autosparning: låten och inställningarna finns kvar efter omstart', async
   await expect(page.locator('#f-render-top')).toBeVisible({ timeout: 60000 });
   await page.locator('#f-continue').click(); // frågan: fortsätta eller börja om
   await block(page, 'quick');
+  await qt(page, 'f-clip');
   await expect(page.locator('#f-clip')).toHaveValue('4');
 });
 
@@ -110,8 +117,10 @@ test('Ångra i Fil och Skicka till Fil från Live', async ({ page }) => {
   await page.goto('/?sim=1&view=fil');
   await loadSong(page);
   await block(page, 'quick');
+  await qt(page, 'f-clip');
   await setRange(page.locator('#f-clip'), 5);
   await page.getByRole('button', { name: '↶ Ångra i Fil' }).click();
+  await qt(page, 'f-clip');
   await expect(page.locator('#f-clip')).toHaveValue('0');
   await go(page, 'live');
   await page.getByRole('button', { name: 'Hantera presets' }).click();
@@ -127,6 +136,7 @@ test('Mätare i grafen och Rendera: ändringar hörs direkt, export kräver fär
   await page.locator('[data-fgraph="meter"]').click();
   await expect(page.getByTestId('livemeters')).toBeVisible();
   await block(page, 'quick');
+  await qt(page, 'f-clip');
   await setRange(page.locator('#f-clip'), 5);
   await page.waitForTimeout(1500); // inget renderas av sig självt
   await expect(page.locator('#f-render-top')).toHaveClass(/primary/);
@@ -206,6 +216,7 @@ test('en ny låt öppnas helt orörd: ingen preset, ingen bearbetning, inget att
   await page.goto('/?sim=1&view=fil');
   await loadSong(page, 'a.wav');
   await expect(page.locator('#f-preset')).toHaveText(/Ingen preset/);
+  await qt(page, 'f-kickPunch');
   await expect(page.locator('#f-kickPunch')).toHaveValue('0');
   await page.locator('#f-preset').click();
   await page.locator('dialog.sheet').getByRole('option', { name: /Suno-fix/ }).click();
@@ -213,7 +224,9 @@ test('en ny låt öppnas helt orörd: ingen preset, ingen bearbetning, inget att
   await expect(page.locator('#f-undo')).toBeEnabled();
   await loadSong(page, 'b.wav', wav(3, { seed: 3 }));
   await expect(page.locator('#f-preset')).toHaveText(/Ingen preset/);
+  await qt(page, 'f-kickPunch');
   await expect(page.locator('#f-kickPunch')).toHaveValue('0');
+  await qt(page, 'f-deEss');
   await expect(page.locator('#f-deEss')).toHaveValue('0');
   await expect(page.locator('#f-undo')).toBeDisabled();
 });
@@ -243,8 +256,10 @@ test('huvudpreset i raden överst: syns i alla block och sätter hela kedjan på
   await page.locator('#f-preset').click();
   await page.locator('dialog.sheet').getByRole('option', { name: /Suno-fix/ }).click();
   await expect(page.locator('#f-preset')).toContainText('Suno-fix');
+  await qt(page, 'f-clip');
   await expect(page.locator('#f-clip')).toHaveValue('1.5'); // limiterblocket
   await block(page, 'quick');
+  await qt(page, 'f-deEss');
   await expect(page.locator('#f-deEss')).not.toHaveValue('0'); // och Snabb
   await expect(page.locator('#spanel')).toContainText('Preset: Suno-fix');
 });
@@ -275,19 +290,26 @@ test('presetsen skiljer sig i Färg och Limiter, och Färg/Limiter har egna delp
   const choose = async (sel, name) => { await page.locator(sel).click(); await page.locator('dialog.sheet').getByRole('option', { name: new RegExp(name) }).first().click(); };
   await choose('#f-preset', 'Silkeslen röst');
   await block(page, 'farg');
+  await qt(page, 'f-deEss');
   await expect(page.locator('#f-deEss')).toHaveValue('50');
   await block(page, 'lim');
+  await qt(page, 'f-clip');
   await expect(page.locator('#f-clip')).toHaveValue('0.5');
   await choose('#f-preset', 'Gym');
+  await qt(page, 'f-clip');
   await expect(page.locator('#f-clip')).toHaveValue('4');
   await block(page, 'farg');
+  await qt(page, 'f-deEss');
   await expect(page.locator('#f-deEss')).toHaveValue('25');
   // Delpreset: bara Färg byts, limitern ligger kvar
   await choose('#fmod-farg', 'Jazz');
+  await qt(page, 'f-deEss');
   await expect(page.locator('#f-deEss')).toHaveValue('10');
   await block(page, 'lim');
+  await qt(page, 'f-clip');
   await expect(page.locator('#f-clip')).toHaveValue('4');
   await choose('#fmod-lim', 'Akustisk');
+  await qt(page, 'f-clip');
   await expect(page.locator('#f-clip')).toHaveValue('0');
 });
 
@@ -366,6 +388,7 @@ test('Spara inställning → Importera inställning: kommer in som en version i 
   await page.goto('/?sim=1&view=fil');
   await loadSong(page, 'a.wav');
   await block(page, 'quick');
+  await qt(page, 'f-deEss');
   await setRange(page.locator('#f-deEss'), 42);
   await page.locator('#f-song').click();
   await page.locator('#f-export-set').click();
@@ -385,6 +408,7 @@ test('Spara inställning → Importera inställning: kommer in som en version i 
   await expect(page.locator('[data-cslot]').nth(1)).toContainText('Min inställning');
   await page.locator('#f-mode-exit').click();
   await block(page, 'quick');
+  await qt(page, 'f-deEss');
   await expect(page.locator('#f-deEss')).toHaveValue('42');
   // Fel fil
   await page.locator('#f-song').click();
@@ -397,6 +421,7 @@ test('efter omstart: Fortsätt behåller ändringarna, Börja om ger en orörd l
   await page.goto('/?sim=1&view=fil');
   await loadSong(page, 'omstart.wav', wav(3));
   await block(page, 'quick');
+  await qt(page, 'f-clip');
   await setRange(page.locator('#f-clip'), 3);
   await page.locator('#f-preset').click();
   await page.locator('dialog.sheet').getByRole('option', { name: /Suno-fix/ }).click();
@@ -407,6 +432,7 @@ test('efter omstart: Fortsätt behåller ändringarna, Börja om ger en orörd l
   await ask.locator('#f-fresh').click();
   await expect(page.locator('#f-preset')).toContainText('Ingen preset', { timeout: 60000 });
   await block(page, 'quick');
+  await qt(page, 'f-clip');
   await expect(page.locator('#f-clip')).toHaveValue('0');
   await expect(page.locator('#f-song')).toContainText('omstart'); // samma låt, inte inläst på nytt
   // Ångra tar tillbaka Suno-fix
@@ -506,6 +532,7 @@ test('Spara i Mina inställningar: syns i Huvudpreset bland de inbyggda, går at
   await page.goto('/?sim=1&view=fil');
   await loadSong(page, 'a.wav');
   await block(page, 'quick');
+  await qt(page, 'f-deEss');
   await setRange(page.locator('#f-deEss'), 37);
   await page.locator('#f-song').click();
   await page.locator('#f-export-set').click();
@@ -519,16 +546,20 @@ test('Spara i Mina inställningar: syns i Huvudpreset bland de inbyggda, går at
   await expect(page.locator('dialog[open] .popt').first()).toContainText('Varm kväll'); // överst, före de inbyggda
   await page.locator('dialog[open] [role=option][data-value="jazz"]').click();
   await block(page, 'quick');
+  await qt(page, 'f-deEss');
   await expect(page.locator('#f-deEss')).not.toHaveValue('37');
   await page.locator('#f-preset').click();
   await page.locator('dialog[open] .popt', { hasText: 'Varm kväll' }).click();
   await block(page, 'quick');
+  await qt(page, 'f-deEss');
   await expect(page.locator('#f-deEss')).toHaveValue('37');
   // ↺ (Återställ alla) går tillbaka till den egna inställningen, inte till neutralt
+  await qt(page, 'f-deEss');
   await setRange(page.locator('#f-deEss'), 5);
   await block(page, 'out');
   await page.locator('#f-reset-all').click();
   await block(page, 'quick');
+  await qt(page, 'f-deEss');
   await expect(page.locator('#f-deEss')).toHaveValue('37');
   // Ta bort den egna
   await page.locator('#f-preset').click();
@@ -572,6 +603,7 @@ test('Importera flera inställningar samtidigt: alla hamnar i Mina inställninga
   for (const n of ['Version C', 'Version D', 'Version E']) await expect(list.filter({ hasText: n })).toHaveCount(1);
   await page.locator('dialog[open] .popt', { hasText: 'Version D' }).click();
   await block(page, 'quick');
+  await qt(page, 'f-deEss');
   await expect(page.locator('#f-deEss')).toHaveValue('40');
 });
 
@@ -605,7 +637,7 @@ test('versioner är orörda: Stäng i Jämför ger den du lyssnade på, ändring
   await page.locator('[data-cslot]', { hasText: 'Ren röst' }).click();
   await expect.poll(heard).toBe(40);
   await page.locator('#f-mode-exit').click();
-  await block(page, 'quick');
+  await block(page, 'quick'); await qt(page, 'f-deEss');
   await expect(slider()).toHaveValue('40');
   await expect(page.locator('#f-preset')).toContainText('Ren röst');
   await expect(page.locator('#f-chg')).toHaveCount(0);
@@ -617,7 +649,7 @@ test('versioner är orörda: Stäng i Jämför ger den du lyssnade på, ändring
   await page.locator('#f-song').click(); await page.locator('[data-fmode="compare"]').click();
   await page.locator('[data-cslot]', { hasText: 'Bil' }).click(); await expect.poll(heard).toBe(30);
   await page.locator('[data-cslot]', { hasText: 'Ren röst' }).click(); await expect.poll(heard).toBe(40);
-  await page.locator('#f-mode-exit').click(); await block(page, 'quick');
+  await page.locator('#f-mode-exit').click(); await block(page, 'quick'); await qt(page, 'f-deEss');
   await expect(slider()).toHaveValue('77');
   // 4. ↺ Återställ ändringar: tillbaka till Ren röst
   await page.locator('#f-restore').click();
