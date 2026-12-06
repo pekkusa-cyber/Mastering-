@@ -1134,3 +1134,6 @@ dialog.songsheet .sh-danger { display: block; width: 100%; margin: 14px 0 2px; m
 .subbar.fpreset #f-hear { flex: 0 0 auto; height: 34px; font-size: 12px; padding: 0 10px; }
 .subbar.fpreset:has(#f-hear:not([hidden])) .pp .chg { display: none; } /* knappen bredvid säger redan att något är ändrat */
 @media (max-width: 380px) { .subbar.fpreset:has(#f-hear:not([hidden])) .pp > small.dim { display: none; } .subbar.fpreset #f-hear { padding: 0 8px; } }
+.lvlnote { display: flex; color: var(--solo); }
+.lvlnote[hidden] { display: none; }
+.lvlnote b { color: var(--solo); }

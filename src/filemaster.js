@@ -20,14 +20,19 @@ export function renderInWorker(input, params, onProgress) {
   });
 }
 
-/** Rendering vid sidan om (egen worker, avbryter inte huvudrenderingen): bara drive behövs, t.ex. för att nivåmatcha Förinställt. */
-export function renderSide(input, params) {
+/** Rendering vid sidan om (egen worker, avbryter inte huvudrenderingen): bara drive behövs, för att hålla lyssningsnivån lika. Svaret har .cancel(). */
+export function renderSide(input, params, onProgress) {
   const w = new Worker(new URL('./dsp/worker.js', import.meta.url), { type: 'module' });
-  return new Promise((resolve, reject) => {
-    w.onmessage = (e) => { const m = e.data; if (m.result) { w.terminate(); resolve({ drive: m.result.drive, metrics: m.result.metrics }); } if (m.error) { w.terminate(); reject(new Error(m.error)); } };
+  let rej;
+  const p = new Promise((resolve, reject) => {
+    rej = reject;
+    w.onmessage = (e) => { const m = e.data; if (m.progress != null) onProgress?.(m.progress); if (m.result) { w.terminate(); resolve({ drive: m.result.drive, metrics: m.result.metrics }); } if (m.error) { w.terminate(); reject(new Error(m.error)); } };
     w.onerror = (e) => { w.terminate(); reject(new Error(e.message || 'Renderingen misslyckades.')); };
     w.postMessage({ id: 1, channels: input.channels.map((c) => c.slice()), fs: input.fs, params });
   });
+  p.cancel = () => { w.terminate(); rej(new Error('avbruten')); };
+  p.catch(() => {});
+  return p;
 }
 
 export function cancelRender() { if (worker) { worker.terminate(); worker = null; job++; } }

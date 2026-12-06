@@ -34,7 +34,7 @@ const F = (ui.file = {
   enabled: {}, matchAmount: 70, result: null, rendering: false, progress: 0, msg: '', ab: 'master', matched: true, autoMatch: true,
   bits: 24, rate: 44100, exportMsg: '', versions: [], versionId: '', album: [], albumMsg: '', albumBusy: false,
   mode: 'blocks', graph: 'wave', quickTab: 'bas', eqView1: 'graphic', eqView2: 'graphic', eqSel: 2, compSel: 'all', fargSel: 'deEss',
-  hearBase: false, baseDrive: null, solo: null, listen: null, delta: false, mono: false, sim: 'normal', loop: null, undo: [], meter: null,
+  hearBase: false, lvl: null, lvlDrive: null, lvlWant: '', lvlBusy: null, solo: null, listen: null, delta: false, mono: false, sim: 'normal', loop: null, undo: [], meter: null,
   assistStep: 1, assistPick: 'B', compare: null, saved: false,
 });
 load('fileVersions', []).then((v) => { F.versions = v; });
@@ -135,18 +135,39 @@ const versionHeard = (v) => ({ ...applyFileEnables({ ...sanitizeFile(v.params), 
 /** Förinställt ⇄ Mina ändringar: lyssnar du på presetens egna värden (utan dina ändringar, men med låtens Match-EQ)? */
 const hearingBase = () => !!F.hearBase && !F.solo && isModified();
 const baseHeard = () => { const b = baseState(); return { ...applyFileEnables({ ...b.params, matchEq: F.params.matchEq }, { ...b.enabled, match: F.enabled.match }), inLufs: F.inLufs ?? null }; };
-const baseKey = () => JSON.stringify(baseHeard());
-/** Drive till spelaren: för Förinställt räknas den ut i bakgrunden (så nivån hålls lika), annars från senaste renderingen. */
+/** Nivån i direktlyssningen: drive räknas om i bakgrunden en kort stund efter varje ändring (så att mer komprimering/limiting inte gör det tystare). */
+const LVL_DELAY = 500;
+let lvlTimer = 0, lvlJob = null;
+const lvlKey = (p) => JSON.stringify(p);
+function lvlNoteUpdate() {
+  if (typeof document === 'undefined') return;
+  const el = document.getElementById('f-lvl');
+  if (!el) return;
+  const b = F.lvlBusy;
+  el.hidden = !b;
+  if (b) el.querySelector('b').textContent = b.p == null ? 'Väntar …' : `Räknar nivå … ${Math.round(b.p * 100)} %`;
+}
+const lvlNoteHtml = () => `<div class="abnote lvlnote" id="f-lvl" role="status" ${F.lvlBusy ? '' : 'hidden'}><b>${F.lvlBusy ? (F.lvlBusy.p == null ? 'Väntar …' : `Räknar nivå … ${Math.round(F.lvlBusy.p * 100)} %`) : ''}</b> Vänta med att jämföra tills den är klar – annars är nivåerna inte lika.</div>`;
 function curDrive() {
-  if (hearingBase()) {
-    const k = baseKey();
-    if (F.baseDrive?.key === k && F.baseDrive.drive != null) return F.baseDrive.drive;
-    if (F.input && F.baseDrive?.key !== k) {
-      F.baseDrive = { key: k, drive: null };
-      renderSide(F.input, baseHeard()).then((r) => { if (F.baseDrive?.key === k) { F.baseDrive.drive = r.drive; if (realtime && hearingBase() && baseKey() === k) playParams(heard(), r.drive); } }).catch(() => {});
-    }
-  }
-  return F.result?.drive ?? 0;
+  const last = F.lvlDrive ?? F.result?.drive ?? 0;
+  if (!F.input || F.solo || typeof Worker === 'undefined') return last;
+  const p = heard(), k = lvlKey(p);
+  if (F.lvl?.key === k) return F.lvl.drive ?? last;
+  if (F.lvlWant === k) return last; // redan på väg
+  F.lvlWant = k;
+  clearTimeout(lvlTimer); lvlJob?.cancel?.(); lvlJob = null;
+  F.lvlBusy = { p: null }; lvlNoteUpdate();
+  lvlTimer = setTimeout(() => {
+    const job = renderSide(F.input, p, (x) => { if (F.lvlWant === k) { F.lvlBusy = { p: x }; lvlNoteUpdate(); } });
+    lvlJob = job;
+    F.lvlBusy = { p: 0 }; lvlNoteUpdate();
+    job.then((r) => {
+      if (F.lvlWant !== k) return;
+      F.lvl = { key: k, drive: r.drive }; F.lvlDrive = r.drive; F.lvlBusy = null; lvlJob = null; lvlNoteUpdate();
+      if (realtime && lvlKey(heard()) === k) playParams(heard(), r.drive);
+    }).catch(() => {});
+  }, LVL_DELAY);
+  return last;
 }
 function heard() {
   const cv = compareVersion();
@@ -339,6 +360,7 @@ async function doRender() {
   try {
     const r = await renderInWorker(F.input, effective(), (x) => { F.progress = x; busy('Renderar – räknar mätare och export…', x); app.renderPart('fileProgress'); });
     F.result = r;
+    F.lvl = { key: lvlKey(heard()), drive: r.drive }; F.lvlDrive = r.drive; F.lvlWant = F.lvl.key; F.lvlBusy = null; lvlNoteUpdate();
     if (realtime) playParams(heard(), r.drive);
     else {
       const pos = player.position();
@@ -372,7 +394,7 @@ async function openSong(file, { fromStore = false, state = null } = {}) {
   try {
     const bytes = await file.arrayBuffer();
     const a = await decodeFile(file);
-    F.input = { channels: a.channels, fs: a.fs };
+    F.input = { channels: a.channels, fs: a.fs }; F.lvl = null; F.lvlDrive = null; F.lvlWant = ''; F.lvlBusy = null; clearTimeout(lvlTimer); lvlJob?.cancel?.();
     F.profile = profileFromChannels(a.channels, a.fs);
     F.inLufs = measure(a.channels, a.fs, { withTruePeak: false }).integrated;
     F.edges = edgeLevels(a.channels, a.fs);
@@ -765,7 +787,7 @@ export function filView() {
     return `${subbar()}<div class="split" data-split="fil"><div class="stop fil" id="stop">${top}</div>${view}</div>`;
   }
   const panels = { quick: panelQuick, in: panelIn, eq1: panelEq1, comp: panelComp, eq2: panelEq2, farg: panelFarg, lim: panelLim, out: panelOut };
-  const panel = `${F.fromLiveMsg ? `<p class="hint small ok" id="f-fromlive">${esc(F.fromLiveMsg)}</p>` : ''}${F.input ? abNoteHtml() + baseNoteHtml() : ''}${panels[b]()}`;
+  const panel = `${F.fromLiveMsg ? `<p class="hint small ok" id="f-fromlive">${esc(F.fromLiveMsg)}</p>` : ''}${F.input ? abNoteHtml() + baseNoteHtml() + lvlNoteHtml() : ''}${panels[b]()}`;
   F.fromLiveMsg = '';
   return `${subbar()}${split({ view: 'fil', top, blocks: F_BLOCKS.map((x) => ({ ...x, dot: blockOn(x.id) })), active: b, panel, topCls: 'fil' })}`;
 }

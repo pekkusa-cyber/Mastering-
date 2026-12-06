@@ -115,3 +115,15 @@ test('egen preset laddar all sin Snabb och alla detaljer när man byter tillbaka
   await page.locator('dialog[open] .popt', { hasText: 'Utan snabb' }).click();
   await expect.poll(async () => (await heard(page)).qeq.every((g) => g === 0)).toBe(true);
 });
+
+test('nivån räknas om efter en ändring: notis med procent medan det pågår, sedan försvinner den', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto('/?sim=1&view=fil');
+  await loadSong(page, 'a.wav', wav(2));
+  await block(page, 'quick');
+  await page.locator('[data-qtab="dyn"]').click();
+  await setRange(page.locator('#f-quick-styrka'), 60);
+  await expect(page.locator('#f-lvl')).toBeVisible();
+  await expect(page.locator('#f-lvl')).toContainText(/Väntar|Räknar nivå/);
+  await expect(page.locator('#f-lvl')).toBeHidden({ timeout: 60000 });
+});
