@@ -1134,6 +1134,8 @@ dialog.songsheet .sh-danger { display: block; width: 100%; margin: 14px 0 2px; m
 .subbar.fpreset #f-hear { flex: 0 0 auto; height: 34px; font-size: 12px; padding: 0 10px; }
 .subbar.fpreset:has(#f-hear:not([hidden])) .pp .chg { display: none; } /* knappen bredvid säger redan att något är ändrat */
 @media (max-width: 380px) { .subbar.fpreset:has(#f-hear:not([hidden])) .pp > small.dim { display: none; } .subbar.fpreset #f-hear { padding: 0 8px; } }
-.lvlnote { display: flex; color: var(--solo); }
-.lvlnote[hidden] { display: none; }
-.lvlnote b { color: var(--solo); }
+/* Nivån räknas om (direktlyssningen): fast ruta överst på skärmen – syns i alla lägen i Fil, även med uppdraget ark */
+.lvlnote { position: fixed; left: 50%; top: calc(var(--safe-area-inset-top, 0px) + 56px); transform: translateX(-50%); z-index: 40; width: max-content; max-width: calc(100vw - 32px);
+  padding: 6px 12px; border-radius: 14px; background: rgba(16,24,26,.95); border: 1px solid var(--solo); color: var(--dim); font-size: 11px; line-height: 1.3; text-align: center; pointer-events: none; }
+.lvlnote[hidden], body:not(:has([data-split="fil"])) .lvlnote { display: none; }
+.lvlnote b { color: var(--solo); white-space: nowrap; }

@@ -5,14 +5,14 @@ import { LiveDsp, isNative } from '../livedsp.js';
 import { ui, app } from '../state.js';
 import { load, save } from '../store.js';
 import {
-  BUILTIN_PRESETS, EQ_CUTOFFS, MACROS, MODULES, PEQ_BANDS, AMOUNT_KEYS, areaRange, listenCurve, withListen, applyAmounts, noAmounts, applyModule, moduleActive, soloParams, MACRO_GROUPS, MBC_CUTOFFS, presetEffects, MBC_NAMES, RANGES, activeMacros, allEnabled, applyEnables,
+  BUILTIN_PRESETS, EQ_CUTOFFS, MACROS, MODULES, PEQ_BANDS, areaRange, listenCurve, withListen, applyAmounts, noAmounts, applyModule, moduleActive, soloParams, MBC_CUTOFFS, presetEffects, MBC_NAMES, RANGES, activeMacros, allEnabled, applyEnables,
   applyMacros, bandLabel, deletePreset, exportPresets, importPresets, neutral, noMacros, renamePreset, sanitize,
   savePreset, toNative, PRESETS_VERSION,
 } from '../chain.js';
-import { ask, bindPicker, bindSliders, esc, fmtDb, getPath, infoBtn, picker, setPath, sheet, slider, saveFile, saveAs, soloBtn, eqTipText, showEqTip, split, toggle, vfader } from '../ui.js';
+import { ask, bindPicker, bindSliders, esc, fmtDb, getPath, infoBtn, setPath, sheet, slider, saveAs, soloBtn, eqTipText, showEqTip, split, toggle, vfader } from '../ui.js';
 import { gainComputer } from '../dsp/dynamics.js';
 import { compensation, estimate, withCompensation } from '../level.js';
-import { eqCurveSvg, compCurvesSvg, spectrumEqSvg, freqToX, xToFreq, eqAxisHtml } from '../viz.js';
+import { spectrumEqSvg, freqToX, xToFreq, eqAxisHtml } from '../viz.js';
 import { BAND_EDGES } from '../analysis.js';
 import { BUILTIN_HEADPHONES, accuracy, appliedCurve, correctionFor, exactCurve, parseParametric, withLevelComp } from '../headphones.js';
 import { correctionGraphSvg } from '../viz.js';
@@ -198,15 +198,6 @@ export function presetGroups({ withTest = true } = {}) {
   ];
 }
 
-/**
- * Ett reglage i Avancerat och Kurva: samma lodräta fader som i Mixern (dra uppåt/nedåt, dubbeltryck på namnet =
- * presetens värde). short = kort namn under fadern; label = hela namnet (skärmläsare, ⓘ).
- */
-const path = (key, label, range, info = key, enableKey = null, short = label) =>
-  vfader({ id: `p-${key.replace(/\./g, '-')}`, label, short, value: getPath(ui.base, key), range, info, resetTo: getPath(presetBase(), key), kind: 'path', key,
-    enable: enableKey ? { key: enableKey, on: en(enableKey) } : null, buttons: !!enableKey });
-/** En rad fadrar sida vid sida. */
-const frow = (items) => `<div class="faders adv" style="--n:${items.length}">${items.join('')}</div>`;
 const EQ_SHORT = ['60', '120', '250', '500', '1k', '3k', '8k', '20k'];
 
 
@@ -299,7 +290,6 @@ const BLOCKS = [
 const block = () => (BLOCKS.some((b) => b.id === ui.liveBlock) ? ui.liveBlock : ui.liveBlock === 'eq' ? 'eq2' : 'quick');
 const anyOn = (keys) => keys.some((k) => en(k));
 const blockOn = (id) => ({ quick: anyOn(MACROS.map((m) => `m_${m.key}`)), in: en('input'), eq1: en('preEq'), eq2: anyOn(['postEq', 'peq']), comp: anyOn(['mbc0', 'mbc1', 'mbc2', 'mbc3']), limiter: en('limiter'), out: en('output') }[id]);
-const SHORT_MACRO = { kick: 'Kick', bright: 'Ljus', punch: 'Tryck', vocal: 'Röst', sibilance: 'S-ljud', glitter: 'Topp' };
 const PEQ_NAMES = ['Bas', 'Lågmitt', 'Mitt', 'Närvaro', 'Diskant'];
 const COMP_NAMES = ['Kick', 'Mellan', 'Närvaro', 'Luft'];
 const eqSel = () => (ui.eqSel ?? 2);
@@ -664,7 +654,7 @@ async function presetMenu() {
     </div>
     <p class="hint small">Inbyggda presets kan inte döpas om eller tas bort – spara en kopia med "Spara som". Avslagna delar sparas som neutrala.</p>`);
   const done = () => { d.close(); app.render(); };
-  d.querySelector('[data-act=tofile]').onclick = () => { ui.fromLive = effective(); d.close(); ui.view = 'fil'; app.render(); };
+  d.querySelector('[data-act=tofile]').onclick = () => { ui.fromLive = effective(); d.close(); if (app.goView) app.goView('fil'); else { ui.view = 'fil'; app.render(); } };
   d.querySelector('[data-act=save]').onclick = async () => {
     d.close();
     const cur = currentPreset();

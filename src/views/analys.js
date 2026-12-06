@@ -4,9 +4,9 @@ import { LiveDsp, isNative } from '../livedsp.js';
 import { ui, app } from '../state.js';
 import { save } from '../store.js';
 import { compareProfiles, finishProfile, fixVariants, profileFromChannels } from '../analysis.js';
-import { allEnabled, noMacros, savePreset, sanitize } from '../chain.js';
+import { allEnabled, noMacros, savePreset } from '../chain.js';
 import { addRef, currentRef, deleteRef, exportRefs, importRefs, renameRef, selectRef } from '../refs.js';
-import { ask, bindPicker, esc, fmtDb, infoBtn, picker, saveAs, saveFile, split } from '../ui.js';
+import { ask, bindPicker, esc, fmtDb, infoBtn, picker, saveAs, split } from '../ui.js';
 import { spectrumSvg, bindSpectrum } from '../spectrum.js';
 import { decodeFile, mmss } from '../audio.js';
 import { effective, changed } from './live.js';
@@ -169,7 +169,7 @@ export function renderSpectrum(root) {
 }
 
 const bindGoto = (el) => {
-  el.querySelectorAll('[data-goto]').forEach((b) => { b.onclick = () => { ui.view = b.dataset.goto; app.render(); }; });
+  el.querySelectorAll('[data-goto]').forEach((b) => { b.onclick = () => (app.goView ? app.goView(b.dataset.goto) : (ui.view = b.dataset.goto, app.render())); });
   const allow = el.querySelector('#allowAnalysis');
   if (allow) allow.onclick = async () => {
     try { await LiveDsp.requestPermission({ name: 'microphone' }); } catch { /* */ }

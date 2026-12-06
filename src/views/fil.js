@@ -5,7 +5,7 @@
 import { isNative, LiveDsp } from '../livedsp.js';
 import { ui, app } from '../state.js';
 import { save, load } from '../store.js';
-import { BUILTIN_PRESETS, EQ_CUTOFFS, MBC_CUTOFFS, MBC_NAMES, RANGES, PEQ_BANDS, MODULES, bandLabel, areaRange, moduleActive, presetEffects } from '../chain.js';
+import { EQ_CUTOFFS, MBC_CUTOFFS, RANGES, PEQ_BANDS, MODULES, bandLabel, areaRange, moduleActive, presetEffects } from '../chain.js';
 import { FILE_RANGES, FILE_STAGES, MATCH_FREQS, TARGETS, applyFileEnables, fileCharacter, masterChecks, fileNeutral, liveToFile, sanitizeFile, exportFileSettings, parseFileSettings } from '../master.js';
 import { compareProfiles, matchEqCurve, profileFromChannels, toFileMatchEq, BAND_EDGES } from '../analysis.js';
 import { spectrumEqSvg, eqAxisHtml } from '../viz.js';
@@ -34,7 +34,7 @@ const F = (ui.file = {
   enabled: {}, matchAmount: 70, result: null, rendering: false, progress: 0, msg: '', ab: 'master', matched: true, autoMatch: true,
   bits: 24, rate: 44100, exportMsg: '', versions: [], versionId: '', album: [], albumMsg: '', albumBusy: false,
   mode: 'blocks', graph: 'wave', quickTab: 'bas', eqView1: 'graphic', eqView2: 'graphic', eqSel: 2, compSel: 'all', fargSel: 'deEss',
-  hearBase: false, lvl: null, lvlDrive: null, lvlWant: '', lvlBusy: null, solo: null, listen: null, delta: false, mono: false, sim: 'normal', loop: null, undo: [], meter: null,
+  hearBase: false, lvlDrive: null, lvlWant: '', lvlBusy: null, solo: null, listen: null, delta: false, mono: false, sim: 'normal', loop: null, undo: [], meter: null,
   assistStep: 1, assistPick: 'B', compare: null, saved: false,
 });
 load('fileVersions', []).then((v) => { F.versions = v; });
@@ -104,7 +104,7 @@ function restoreBase() {
 function adoptVersion(v) {
   const mine = (F.myPresets || []).find((p) => p.name === v.name);
   F.params = { ...sanitizeFile(v.params), matchEq: F.params.matchEq }; F.enabled = { ...(v.enabled || {}) };
-  F.presetId = mine?.id ?? ''; F.versionId = v.id;
+  F.presetId = mine?.id ?? (presetOf(v.presetId) ? v.presetId : ''); F.versionId = v.id;
 }
 
 /** Listan i Huvudpreset: Mina inställningar (Fil), sedan Mina (från Live) och Inbyggda. */
@@ -119,6 +119,7 @@ const en = (k) => F.enabled[k] !== false;
 /** Till direktlyssningen: alltid med låtens nivå in (nivåanpassningen), även för versioner och förslag. */
 const playParams = (p, drive) => {
   const q = { ...p, inLufs: F.inLufs ?? null };
+  lastPlayed = q;
   if (typeof window !== 'undefined') window.__filParams = q; // det som spelas just nu (testerna läser det)
   player.setParams(q, drive);
 };
@@ -135,40 +136,62 @@ const versionHeard = (v) => ({ ...applyFileEnables({ ...sanitizeFile(v.params), 
 /** Förinställt ⇄ Mina ändringar: lyssnar du på presetens egna värden (utan dina ändringar, men med låtens Match-EQ)? */
 const hearingBase = () => !!F.hearBase && !F.solo && isModified();
 const baseHeard = () => { const b = baseState(); return { ...applyFileEnables({ ...b.params, matchEq: F.params.matchEq }, { ...b.enabled, match: F.enabled.match }), inLufs: F.inLufs ?? null }; };
-/** Nivån i direktlyssningen: drive räknas om i bakgrunden en kort stund efter varje ändring (så att mer komprimering/limiting inte gör det tystare). */
+/**
+ * Nivån i direktlyssningen: drive (det som lyfter till målnivån) räknas om i bakgrunden en kort stund efter varje ändring,
+ * för det som just hörs – arbetskopian, en version i Jämför, Förinställt eller ett förslag i Assistenten. Annars blir mer
+ * komprimering/limiting tystare i lyssningen än i exporten, och jämförelser blir orättvisa. Svaren sparas per inställning.
+ */
 const LVL_DELAY = 500;
-let lvlTimer = 0, lvlJob = null;
-const lvlKey = (p) => JSON.stringify(p);
+let lvlTimer = 0, lvlJob = null, lastPlayed = null;
+const lvlCache = new Map();
+const lvlKey = (p) => JSON.stringify({ ...p, inLufs: F.inLufs ?? null });
+const lvlText = (b) => (b.p == null ? 'Väntar …' : `Räknar nivå … ${Math.round(b.p * 100)} %`);
+/** Rutan "Räknar nivå … %" ligger utanför vyn (fast överst på skärmen), så att den syns i alla lägen och även när arket är uppdraget. */
 function lvlNoteUpdate() {
   if (typeof document === 'undefined') return;
-  const el = document.getElementById('f-lvl');
-  if (!el) return;
+  let el = document.getElementById('f-lvl');
   const b = F.lvlBusy;
-  el.hidden = !b;
-  if (b) el.querySelector('b').textContent = b.p == null ? 'Väntar …' : `Räknar nivå … ${Math.round(b.p * 100)} %`;
+  if (!b) { if (el) el.hidden = true; return; }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'f-lvl'; el.className = 'lvlnote'; el.setAttribute('role', 'status');
+    el.innerHTML = '<b></b> <span>Vänta med att jämföra tills den är klar – annars är nivåerna inte lika.</span>';
+    document.body.appendChild(el);
+  }
+  el.hidden = false;
+  el.querySelector('b').textContent = lvlText(b);
 }
-const lvlNoteHtml = () => `<div class="abnote lvlnote" id="f-lvl" role="status" ${F.lvlBusy ? '' : 'hidden'}><b>${F.lvlBusy ? (F.lvlBusy.p == null ? 'Väntar …' : `Räknar nivå … ${Math.round(F.lvlBusy.p * 100)} %`) : ''}</b> Vänta med att jämföra tills den är klar – annars är nivåerna inte lika.</div>`;
-function curDrive() {
+function lvlReset() {
+  lvlCache.clear(); F.lvlDrive = null; F.lvlWant = ''; F.lvlBusy = null; clearTimeout(lvlTimer); lvlJob?.cancel?.(); lvlJob = null; lvlNoteUpdate();
+}
+/** Drive för inställningen p (som den spelas). Okänd: senast kända nu, och en beräkning startar. */
+function driveFor(p) {
   const last = F.lvlDrive ?? F.result?.drive ?? 0;
-  if (!F.input || F.solo || typeof Worker === 'undefined') return last;
-  const p = heard(), k = lvlKey(p);
-  if (F.lvl?.key === k) return F.lvl.drive ?? last;
+  if (!F.input || F.solo || typeof Worker === 'undefined' || !realtime) return last;
+  const k = lvlKey(p);
+  if (lvlCache.has(k)) { F.lvlDrive = lvlCache.get(k); if (F.lvlWant !== k && F.lvlBusy) { F.lvlWant = k; clearTimeout(lvlTimer); lvlJob?.cancel?.(); F.lvlBusy = null; lvlNoteUpdate(); } return F.lvlDrive; }
   if (F.lvlWant === k) return last; // redan på väg
   F.lvlWant = k;
   clearTimeout(lvlTimer); lvlJob?.cancel?.(); lvlJob = null;
   F.lvlBusy = { p: null }; lvlNoteUpdate();
+  const q = { ...p, inLufs: F.inLufs ?? null };
   lvlTimer = setTimeout(() => {
-    const job = renderSide(F.input, p, (x) => { if (F.lvlWant === k) { F.lvlBusy = { p: x }; lvlNoteUpdate(); } });
+    const job = renderSide(F.input, q, (x) => { if (F.lvlWant === k) { F.lvlBusy = { p: x }; lvlNoteUpdate(); } });
     lvlJob = job;
     F.lvlBusy = { p: 0 }; lvlNoteUpdate();
     job.then((r) => {
+      if (lvlCache.size > 40) lvlCache.delete(lvlCache.keys().next().value);
+      lvlCache.set(k, r.drive);
       if (F.lvlWant !== k) return;
-      F.lvl = { key: k, drive: r.drive }; F.lvlDrive = r.drive; F.lvlBusy = null; lvlJob = null; lvlNoteUpdate();
-      if (realtime && lvlKey(heard()) === k) playParams(heard(), r.drive);
+      F.lvlDrive = r.drive; F.lvlBusy = null; lvlJob = null; lvlNoteUpdate();
+      if (lastPlayed && lvlKey(lastPlayed) === k) player.setParams(lastPlayed, r.drive);
     }).catch(() => {});
   }, LVL_DELAY);
   return last;
 }
+const curDrive = () => driveFor(heard());
+/** Spela en inställning med rätt nivå (drive räknas fram i bakgrunden om den inte är känd). */
+const playLevel = (p) => playParams(p, driveFor(p));
 function heard() {
   const cv = compareVersion();
   if (cv) return versionHeard(cv); // Spela/Stopp i Jämför ska ge samma som versionsknappen – inte arbetskopian
@@ -360,8 +383,8 @@ async function doRender() {
   try {
     const r = await renderInWorker(F.input, effective(), (x) => { F.progress = x; busy('Renderar – räknar mätare och export…', x); app.renderPart('fileProgress'); });
     F.result = r;
-    F.lvl = { key: lvlKey(heard()), drive: r.drive }; F.lvlDrive = r.drive; F.lvlWant = F.lvl.key; F.lvlBusy = null; lvlNoteUpdate();
-    if (realtime) playParams(heard(), r.drive);
+    lvlCache.set(lvlKey(effective()), r.drive);
+    if (realtime) playParams(heard(), curDrive());
     else {
       const pos = player.position();
       player.setBuffer('master', r.channels, r.fs);
@@ -394,7 +417,7 @@ async function openSong(file, { fromStore = false, state = null } = {}) {
   try {
     const bytes = await file.arrayBuffer();
     const a = await decodeFile(file);
-    F.input = { channels: a.channels, fs: a.fs }; F.lvl = null; F.lvlDrive = null; F.lvlWant = ''; F.lvlBusy = null; clearTimeout(lvlTimer); lvlJob?.cancel?.();
+    F.input = { channels: a.channels, fs: a.fs }; lvlReset();
     F.profile = profileFromChannels(a.channels, a.fs);
     F.inLufs = measure(a.channels, a.fs, { withTruePeak: false }).integrated;
     F.edges = edgeLevels(a.channels, a.fs);
@@ -705,7 +728,7 @@ function assistVariants() {
   const base = { ...presetFileParams(), ...(presetOf(F.presetId) && F.presetId !== 'flat' ? {} : fileCharacter(null)) }, ref = currentRef(), own = F.profile;
   const v = (amount, k) => {
     const p = structuredClone(base);
-    if (ref && own) { const add = toFileMatchEq(matchEqCurve(own, ref.profile, { amount })); p.matchEq = p.matchEq.map((b, i) => ({ gain: add[i] })); }
+    if (ref && own) { const add = toFileMatchEq(matchEqCurve(own, ref.profile, { amount })); p.matchEq = p.matchEq.map((b, i) => ({ gain: add[i] })); } else p.matchEq = structuredClone(F.params.matchEq); // låtens egen Match-EQ följer med
     Object.assign(p, { deEss: base.deEss * k, glitter: base.glitter * k, clip: k > 1 ? base.clip + 1.5 : base.clip * k });
     p.glue = { ...p.glue, ratio: 1 + (base.glue.ratio - 1) * k };
     return sanitizeFile(p);
@@ -716,6 +739,8 @@ function assistVariants() {
     C: { name: 'Kraftig', desc: ref ? 'Hela vägen mot referensen, tätast' : 'Tätt och högt: mer av allt', p: v(1, 1.4) },
   };
 }
+/** Ett förslag som det hörs: med Snabb-lagret och låtens nivå (som arbetskopian). */
+const assistHeard = (k) => ({ ...applyFileEnables(assistVariants()[k].p, {}), inLufs: F.inLufs ?? null });
 function assistView() {
   const st = F.assistStep;
   const stepper = `<div class="steps5">${STEPS.map((s, i) => `<div class="${i + 1 < st ? 'done' : i + 1 === st ? 'cur' : ''}"><i></i>${i + 1 < st ? '✓ ' : ''}${s}</div>`).join('')}</div>`;
@@ -768,7 +793,7 @@ function albumView() {
 export function filView() {
   if (ui.fromLive) { // "Skicka till Fil" från Live
     pushUndo();
-    F.params = liveToFile(ui.fromLive, { target: F.params.target }); F.presetId = ''; F.enabled = {}; ui.fromLive = null;
+    F.params = { ...liveToFile(ui.fromLive, { target: F.params.target }), matchEq: F.params.matchEq }; F.presetId = ''; F.enabled = {}; ui.fromLive = null;
     F.fromLiveMsg = 'Inställningen från Live används nu i Fil.';
     paramsChanged();
   }
@@ -787,7 +812,7 @@ export function filView() {
     return `${subbar()}<div class="split" data-split="fil"><div class="stop fil" id="stop">${top}</div>${view}</div>`;
   }
   const panels = { quick: panelQuick, in: panelIn, eq1: panelEq1, comp: panelComp, eq2: panelEq2, farg: panelFarg, lim: panelLim, out: panelOut };
-  const panel = `${F.fromLiveMsg ? `<p class="hint small ok" id="f-fromlive">${esc(F.fromLiveMsg)}</p>` : ''}${F.input ? abNoteHtml() + baseNoteHtml() + lvlNoteHtml() : ''}${panels[b]()}`;
+  const panel = `${F.fromLiveMsg ? `<p class="hint small ok" id="f-fromlive">${esc(F.fromLiveMsg)}</p>` : ''}${F.input ? abNoteHtml() + baseNoteHtml() : ''}${panels[b]()}`;
   F.fromLiveMsg = '';
   return `${subbar()}${split({ view: 'fil', top, blocks: F_BLOCKS.map((x) => ({ ...x, dot: blockOn(x.id) })), active: b, panel, topCls: 'fil' })}`;
 }
@@ -913,7 +938,7 @@ async function exportWav(channels, fs, baseName, { fileName = '', share = false 
 
 async function runAlbum() {
   F.albumBusy = true;
-  const p = { ...effective(), inLufs: null }; // varje låt mäts för sig
+  const p = { ...effective(), inLufs: null, matchEq: MATCH_FREQS.map(() => ({ gain: 0 })) }; // varje låt mäts för sig; Match-EQ hör till den öppna låten, inte albumets
   for (const t of F.album) {
     try {
       t.status = 'läser…'; app.render();
@@ -1087,7 +1112,7 @@ function songSheet() {
   };
   d.querySelector('#f-export-set').onclick = () => { d.close(); saveSettingsSheet(); };
   const fg = d.querySelector('#f-forget');
-  if (fg) fg.onclick = async () => { d.close(); stopFilePlayback(); await forgetSong(); Object.assign(F, { input: null, result: null, name: '', profile: null, saved: false }); app.render(); };
+  if (fg) fg.onclick = async () => { d.close(); stopFilePlayback(); await forgetSong(); Object.assign(F, { input: null, result: null, name: '', profile: null, saved: false, mode: 'blocks', compare: null, hearBase: false, solo: null, listen: null, loop: null }); lvlReset(); app.render(); };
 }
 
 /** Kontroll före export: rendering färsk, true peak, klippt original, mono. */
@@ -1267,7 +1292,7 @@ export function bindFil(root) {
   root.querySelectorAll('[data-fcomp]').forEach((b) => { b.onclick = () => { F.compSel = b.dataset.fcomp === 'all' ? 'all' : Number(b.dataset.fcomp); app.render(); }; });
   root.querySelectorAll('[data-ffarg]').forEach((b) => { b.onclick = () => { F.fargSel = b.dataset.ffarg; app.render(); }; });
   root.querySelectorAll('[data-fgraph]').forEach((b) => { b.onclick = () => { F.graph = b.dataset.fgraph; F.autoEq = false; app.render(); }; });
-  (root.querySelector('#f-reset-all') || {}).onclick = () => { pushUndo(); F.params = presetFileParams(); F.enabled = {}; app.render(); paramsChanged(); };
+  (root.querySelector('#f-reset-all') || {}).onclick = () => { pushUndo(); F.params = { ...presetFileParams(), matchEq: F.params.matchEq }; F.enabled = {}; app.render(); paramsChanged(); };
   (root.querySelector('#f-flat') || {}).onclick = () => { pushUndo(); F.params = sanitizeFile({ ...fileNeutral(), target: F.params.target }); F.presetId = ''; app.render(); paramsChanged(); };
   (root.querySelector('#f-all-on') || {}).onclick = () => { pushUndo(); F.enabled = {}; app.render(); paramsChanged(); };
   // Raden: låt, A/B, ångra, export
@@ -1311,11 +1336,11 @@ export function bindFil(root) {
   (root.querySelector('#f-mode-exit') || {}).onclick = () => {
     const cv = F.mode === 'compare' && F.compare?.on && F.compare.on !== 'orig' ? F.versions.find((x) => x.id === F.compare.on) : null;
     if (cv && !isModified()) { pushUndo(); adoptVersion(cv); paramsChanged(); } // det du lyssnade på är det du fortsätter med – men aldrig över ändringar du gjort
-    F.mode = 'blocks'; F.compare = null; F.importMsg = ''; if (realtime) playParams(heard(), curDrive()); applyAb(); app.render(); };
+    F.mode = 'blocks'; F.compare = null; F.importMsg = ''; F.ab = 'master'; if (realtime) playParams(heard(), curDrive()); applyAb(); app.render(); };
   root.querySelectorAll('[data-astep]').forEach((b) => {
     b.onclick = async () => {
       const step = Number(b.dataset.astep);
-      if (step === 3 && realtime) { F.assistPick = 'B'; playParams(assistVariants().B.p, F.result?.drive ?? 0); }
+      if (step === 3 && realtime) { F.assistPick = 'B'; playLevel(assistHeard('B')); }
       if (step === 4 || step === 5) { // välj förslaget
         pushUndo();
         F.params = assistVariants()[F.assistPick].p; F.enabled = {}; F.presetId = F.presetId || '';
@@ -1329,7 +1354,7 @@ export function bindFil(root) {
   root.querySelectorAll('[data-apick]').forEach((b) => {
     b.onclick = () => {
       F.assistPick = b.dataset.apick;
-      if (F.assistPick === 'before') { F.ab = 'orig'; } else { F.ab = 'master'; if (realtime) playParams(assistVariants()[F.assistPick].p, F.result?.drive ?? 0); }
+      if (F.assistPick === 'before') { F.ab = 'orig'; } else { F.ab = 'master'; if (realtime) playLevel(assistHeard(F.assistPick)); }
       applyAb();
       app.render();
     };
@@ -1355,8 +1380,8 @@ export function bindFil(root) {
   if (kp) kp.onclick = () => {
     const v = F.versions.find((x) => x.id === F.compare?.on); if (!v) return;
     pushUndo();
-    F.params = sanitizeFile(v.params); F.enabled = { ...(v.enabled || {}) }; F.presetId = v.presetId; F.versionId = v.id;
-    F.mode = 'blocks'; F.compare = null;
+    adoptVersion(v); // låtens Match-EQ följer med, precis som när man stänger Jämför
+    F.mode = 'blocks'; F.compare = null; F.ab = 'master';
     app.render(); paramsChanged();
   };
   const vs = root.querySelector('#v-save');

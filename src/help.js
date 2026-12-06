@@ -22,6 +22,8 @@ export const HELP = {
         <li><b>🎧</b> – hörlurskorrigeringen (neutrala lurar). Grön = på, grå = av. Fungerar helt för sig.</li>
         <li><b>🎚️</b> – Masterlab: allt annat (mastring, jämn volym, konstant nivå). Grön = på, grå = av.</li>
         <li><b>☰</b> menyn: byt mellan Live, Analys, Fil och Mer. <b>⚙</b> inställningar, <b>ⓘ</b> den här hjälpen.</li>
+        <li><b>Bakåt</b> (Androids bakåtknapp eller -gest) stänger först det som ligger överst – ett ark, menyn, ett uppdraget ark, ett läge i Låt –
+        och går sedan till Live. I Live läggs appen i bakgrunden: live-mastringen fortsätter.</li>
       </ul>
       <p>🎧 på + 🎚️ av = vanlig musik, bara neutral. Båda av = helt originalljud: du får frågan <b>Stänga av appen helt?</b> (Stäng av helt tar bort motorn och notisen, Låt ligga kvar behåller dem). Appen stängs aldrig av sig själv.
       Knapparna finns också i notisen.</p>
@@ -203,7 +205,8 @@ export const HELP = {
       (Ton, Värme, Mixklarhet, Luft, Mjukhet), <b>Röst</b> (Vokalfokus, S-ljud, Mjuk topp) och <b>Dynamik</b> (Masteringstyrka, Peak-kontroll,
       Återhämtning, Punch/Glue, Soft clip, Lim). Följ flikarna från vänster – bas först, dynamik sist. 0 är alltid orört: reglagen ligger ovanpå
       presetens värden och rör inte EQ-fadrarna i de andra blocken (klangreglagen får ett eget EQ som syns i grafen). Brytaren vid Snabb slår av alla nya
-      reglage; en prick på fliken visar att något är ändrat där. <b>Snabb följer med när du byter till en inbyggd preset</b> – prova olika presets med samma justeringar (en egen preset du sparat laddar allt den sparades med); <b>Nollställ Snabb</b> tar bort dem. När du ändrat något visas <b>Mina ändringar</b> vid presetvalet: tryck för att höra presetten exakt som den är (<b>Förinställt</b> – dina ändringar pausas, nivån jämnas ut) och tryck igen för tillbaka. Snabb-EQ:ts åtta band kan finjusteras i EQ 2 → Snabb-EQ, och Kompressor/Färg/Limiter visar en rad när Snabb ligger ovanpå dem. <b>Lika nivå vid lyssning:</b> efter varje ändring räknas nivån om i bakgrunden, så att mer komprimering eller limiting inte gör det tystare. Medan det pågår visas "Räknar nivå … %" – vänta tills den försvinner innan du jämför.</p>
+      reglage; en prick på fliken visar att något är ändrat där. <b>Snabb följer med när du byter till en inbyggd preset</b> – prova olika presets med samma justeringar (en egen preset du sparat laddar allt den sparades med); <b>Nollställ Snabb</b> tar bort dem. När du ändrat något visas <b>Mina ändringar</b> vid presetvalet: tryck för att höra presetten exakt som den är (<b>Förinställt</b> – dina ändringar pausas, nivån jämnas ut) och tryck igen för tillbaka. Snabb-EQ:ts åtta band kan finjusteras i EQ 2 → Snabb-EQ, och Kompressor/Färg/Limiter visar en rad när Snabb ligger ovanpå dem. <b>Lika nivå vid lyssning:</b> efter varje ändring räknas nivån om i bakgrunden, så att mer komprimering eller limiting inte gör det tystare. Samma sak gäller versionerna i Jämför, Assistentens förslag och Förinställt. Medan det pågår visas "Räknar nivå … %" överst på skärmen – vänta tills den försvinner innan du jämför.
+      <b>Match-EQ hör till låten:</b> den ligger kvar när du byter preset, behåller en version, trycker Återställ alla eller tar in en inställning från Live.</p>
       <ul>
         <li><b>S</b> på en del = bara den delen hörs. <b>M/S på ett band</b> = bara bandets frekvenser / utan dem. <b>Δ</b> på S-ljud = hör det som tas bort.
         En gul rad i grafen visar vad du lyssnar på – ✕ avslutar. Allt detta gäller bara lyssningen, aldrig exporten.</li>

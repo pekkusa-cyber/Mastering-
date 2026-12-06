@@ -1,7 +1,7 @@
 // Mer: behörigheter, felsökning (ljud-sessioner, rapport), version och uppdatering.
 import { LiveDsp, isSim } from '../livedsp.js';
 import { ui, app } from '../state.js';
-import { esc, infoBtn, split } from '../ui.js';
+import { esc, split } from '../ui.js';
 import * as updater from '../updater.js';
 
 const GRANT_CMD = 'adb shell pm grant se.foric.masterlab android.permission.DUMP';

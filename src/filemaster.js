@@ -28,7 +28,7 @@ export function renderSide(input, params, onProgress) {
     rej = reject;
     w.onmessage = (e) => { const m = e.data; if (m.progress != null) onProgress?.(m.progress); if (m.result) { w.terminate(); resolve({ drive: m.result.drive, metrics: m.result.metrics }); } if (m.error) { w.terminate(); reject(new Error(m.error)); } };
     w.onerror = (e) => { w.terminate(); reject(new Error(e.message || 'Renderingen misslyckades.')); };
-    w.postMessage({ id: 1, channels: input.channels.map((c) => c.slice()), fs: input.fs, params });
+    w.postMessage({ id: 1, channels: input.channels, fs: input.fs, params, driveOnly: true }); // kopieras av postMessage – originalet rörs inte
   });
   p.cancel = () => { w.terminate(); rej(new Error('avbruten')); };
   p.catch(() => {});

@@ -23,6 +23,11 @@ test('livespektrum, analys, spara referens och omdöme', async ({ page }) => {
   await expect(page.locator('[data-spec="live"] svg rect[rx]')).toHaveCount(24);
   await page.locator('[data-spec="live"] .hit').nth(11).click();
   await expect(page.locator('[data-spec="live"] .spec-read')).toContainText('1 k–1.3 k Hz');
+  // Valt band ligger kvar när livespektrumet ritas om (flera gånger i sekunden)
+  await page.locator('[data-spec="live"] svg').evaluate((e) => { e.dataset.old = '1'; });
+  await expect(page.locator('[data-spec="live"] svg[data-old]')).toHaveCount(0); // ritad om
+  await expect(page.locator('[data-spec="live"] .spec-read')).toContainText('1 k–1.3 k Hz');
+  await expect(page.locator('[data-spec="live"] .hit.sel')).toHaveAttribute('data-band', '11');
 
   await analyze(page);
   await expect(page.locator('#resultp')).toContainText('2:00');

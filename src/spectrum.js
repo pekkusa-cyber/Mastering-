@@ -51,22 +51,29 @@ export function spectrumSvg(series, { id = 'spec', title = 'Spektrum', fill = fa
   </div>`;
 }
 
-/** Kopplar tryck på band → visa värdena under diagrammet. */
+/** Valt band per diagram (data-spec) – ligger kvar när diagrammet ritas om (livespektrumet ritas om flera gånger i sekunden). */
+const picked = new Map();
+export const clearSpectrumPick = (id) => (id == null ? picked.clear() : picked.delete(id));
+
+/** Kopplar tryck på band → visa värdena under diagrammet (och visar dem igen efter en omritning, med färska värden). */
 export function bindSpectrum(root, series) {
   if (!root) return;
   root.querySelectorAll('.spec').forEach((el) => {
-    const read = el.querySelector('.spec-read');
-    el.querySelectorAll('.hit').forEach((h) => {
-      h.addEventListener('click', () => {
-        const i = Number(h.dataset.band);
-        const parts = ['main', 'ref', 'orig'].filter((k) => series[k]).map((k) => {
-          const v = normalize(series[k].bands)[i];
-          return `${series[k].label} ${v > 0 ? '+' : ''}${v.toFixed(1)} dB`;
-        });
-        read.textContent = `${bandName(i)}: ${parts.join(' · ')}`;
-        el.querySelectorAll('.hit.sel').forEach((x) => x.classList.remove('sel'));
-        h.classList.add('sel');
+    const read = el.querySelector('.spec-read'), id = el.dataset.spec;
+    const show = (i) => {
+      const h = el.querySelector(`.hit[data-band="${i}"]`);
+      if (!h || !read) return;
+      const parts = ['main', 'ref', 'orig'].filter((k) => series[k]).map((k) => {
+        const v = normalize(series[k].bands)[i];
+        return `${series[k].label} ${v > 0 ? '+' : ''}${v.toFixed(1)} dB`;
       });
+      read.textContent = `${bandName(i)}: ${parts.join(' · ')}`;
+      el.querySelectorAll('.hit.sel').forEach((x) => x.classList.remove('sel'));
+      h.classList.add('sel');
+    };
+    el.querySelectorAll('.hit').forEach((h) => {
+      h.addEventListener('click', () => { const i = Number(h.dataset.band); picked.set(id, i); show(i); });
     });
+    if (picked.has(id)) show(picked.get(id));
   });
 }

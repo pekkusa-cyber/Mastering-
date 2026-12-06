@@ -1,5 +1,6 @@
 // Masterlab – start, navigering (Live / Analys / Fil / Mer) och händelser från live-motorn.
-import { LiveDsp, isSim } from './livedsp.js';
+import { LiveDsp, isSim, isNative } from './livedsp.js';
+import { App } from '@capacitor/app';
 import { HELP } from './help.js';
 import { ui, app } from './state.js';
 import { esc, showInfo, sheet } from './ui.js';
@@ -103,12 +104,7 @@ function bind() {
   root.querySelectorAll('[data-view]').forEach((b) => {
     b.onclick = () => {
       if (b.dataset.view === ui.view) { if (vm) vm.hidden = true; menu?.setAttribute('aria-expanded', 'false'); return; } // samma vy: stäng bara menyn
-      ui.view = b.dataset.view; ui.msg = ''; setSheet('half');
-      if (ui.view !== 'fil') stopFilePlayback();
-      setMonitor((ui.view === 'analys' || wantsSpectrum()) && !document.hidden);
-      if (ui.view === 'mer') refreshPerms().then(render);
-      window.scrollTo(0, 0);
-      render();
+      goView(b.dataset.view);
     };
   });
   const gear = root.querySelector('#settings');
@@ -125,6 +121,34 @@ function bind() {
   if (!LiveDsp && ui.view !== 'fil') return;
   ({ live: bindLive, analys: bindAnalys, fil: bindFil, mer: bindMer })[ui.view](root);
 }
+
+function goView(v) {
+  ui.view = v; ui.msg = ''; setSheet('half');
+  if (ui.view !== 'fil') stopFilePlayback();
+  setMonitor((ui.view === 'analys' || wantsSpectrum()) && !document.hidden);
+  if (ui.view === 'mer') refreshPerms().then(render);
+  window.scrollTo(0, 0);
+  render();
+}
+
+/**
+ * Androids bakåtknapp/-gest: stänger det som ligger överst (ark/dialog, menyn, uppdraget ark, läge i Fil), går sedan
+ * tillbaka till Live och lägger till sist appen i bakgrunden (live-mastringen fortsätter). Utan detta stängdes hela
+ * appen även när bara ett ark var öppet.
+ */
+function onBack() {
+  const dl = [...document.querySelectorAll('dialog[open]')].pop();
+  if (dl) { dl.close(); return 'dialog'; }
+  const vm = document.getElementById('vmenu');
+  if (vm && !vm.hidden) { vm.hidden = true; return 'menu'; }
+  if (ui.sheet === 'full') { setSheet('half'); render(); return 'sheet'; }
+  if (ui.view === 'fil' && ui.file?.mode && ui.file.mode !== 'blocks') { const x = document.getElementById('f-mode-exit'); if (x) { x.click(); return 'mode'; } }
+  if (ui.view !== 'live' && LiveDsp) { goView('live'); return 'view'; }
+  if (isNative) App.minimizeApp().catch(() => {});
+  return 'app';
+}
+if (isNative) App.addListener('backButton', onBack).catch(() => {});
+if (isSim) window.__back = onBack; // testerna
 
 /**
  * Panelen kan tillfälligt ta grafens plats när reglagen inte ryms: knappen på panelens överkant syns bara då
@@ -241,6 +265,7 @@ function renderPart(part) {
 }
 
 app.render = render;
+app.goView = goView;
 app.renderPart = renderPart;
 
 // Tryck utanför menyn stänger den
