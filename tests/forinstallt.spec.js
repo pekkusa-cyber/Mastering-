@@ -78,3 +78,40 @@ test('Kompr./Färg/Limiter visar vad Snabb påverkar', async ({ page }) => {
   await block(page, 'lim');
   await expect(page.getByTestId('qhint')).toContainText('Masteringstyrka');
 });
+
+test('egen preset laddar all sin Snabb och alla detaljer när man byter tillbaka (även Snabb 0)', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto('/?sim=1&view=fil');
+  await loadSong(page, 'a.wav', wav(2));
+  await block(page, 'quick');
+  await setRange(page.locator('#f-quick-bas'), 4);
+  await page.locator('#f-song').click();
+  await page.locator('#f-export-set').click();
+  await page.locator('#ss-name').fill('Min bas');
+  await page.locator('#ss-mine').click();
+  await page.keyboard.press('Escape');
+  const pick = async (v) => { await page.locator('#f-preset').click(); await page.locator(`dialog[open] [role=option][data-value="${v}"]`).click(); };
+  await pick('jazz'); // inbyggd: Snabb följer med
+  await expect.poll(async () => (await heard(page)).qeq[0]).toBeGreaterThan(3);
+  await block(page, 'quick');
+  await page.locator('#f-quick-clear').click(); // Snabb 0 nu
+  await expect.poll(async () => (await heard(page)).qeq.every((g) => g === 0)).toBe(true);
+  await page.locator('#f-preset').click();
+  await page.locator('dialog[open] .popt', { hasText: 'Min bas' }).click();
+  await expect.poll(async () => (await heard(page)).qeq[0]).toBeGreaterThan(3); // den egna Snabb laddas
+  await expect(page.locator('#f-chg')).toHaveCount(0);
+  // en egen preset sparad med Snabb 0 laddar också 0 (ingen Snabb följer med)
+  await block(page, 'quick');
+  await page.locator('#f-quick-clear').click();
+  await page.locator('#f-song').click();
+  await page.locator('#f-export-set').click();
+  await page.locator('#ss-name').fill('Utan snabb');
+  await page.locator('#ss-mine').click();
+  await page.keyboard.press('Escape');
+  await pick('jazz');
+  await block(page, 'quick');
+  await setRange(page.locator('#f-quick-bas'), 3);
+  await page.locator('#f-preset').click();
+  await page.locator('dialog[open] .popt', { hasText: 'Utan snabb' }).click();
+  await expect.poll(async () => (await heard(page)).qeq.every((g) => g === 0)).toBe(true);
+});

@@ -1192,8 +1192,9 @@ export function bindFil(root) {
     pushUndo();
     F.hearBase = hb; // man kan byta preset medan man hör Förinställt
     F.presetId = v;
-    const matchEq = F.params.matchEq, { quick, qeq } = F.params; // Snabb följer med när man byter preset (Nollställ Snabb tar bort den)
-    F.params = { ...presetFileParams(), matchEq, quick, qeq };
+    const matchEq = F.params.matchEq, mine = !!presetOf(v)?.mine;
+    // Egen preset: allt du sparade (Snabb och detaljer) laddas. Inbyggd preset: Snabb följer med (Nollställ Snabb tar bort den).
+    F.params = mine ? { ...presetFileParams(), matchEq } : { ...presetFileParams(), matchEq, quick: F.params.quick, qeq: F.params.qeq };
     F.enabled = { ...baseState().enabled }; // presetens egna på/av (en egen inställning tar med sina; en inbyggd slår på allt)
     F.versionId = '';
     app.render();
