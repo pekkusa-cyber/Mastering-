@@ -14,7 +14,7 @@ import { gainComputer } from '../dsp/dynamics.js';
 import { compensation, estimate, withCompensation } from '../level.js';
 import { spectrumEqSvg, freqToX, xToFreq, eqAxisHtml } from '../viz.js';
 import { BAND_EDGES } from '../analysis.js';
-import { BUILTIN_HEADPHONES, accuracy, appliedCurve, correctionFor, exactCurve, parseParametric, withLevelComp } from '../headphones.js';
+import { BUILTIN_HEADPHONES, accuracy, appliedCurve, correctionFor, exactCurve, parseParametric, withBass, withLevelComp } from '../headphones.js';
 import { correctionGraphSvg } from '../viz.js';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -126,7 +126,7 @@ export const PRESET_ICONS = { 'mjuk-kick': '🥁', 'radio-ljus': '📻', 'silkes
 
 /** Korrigeringen som skickas till motorn: nivåkompenserad (samma volym) om det är valt. */
 export function correctionToSend(hp, corr = ui.corr) {
-  const full = correctionFor(hp);
+  const full = correctionFor(withBass(hp, corr?.bass));
   // Styrka: 100 % = hela AutoEq-korrektionen; lägre gör den mildare (t.ex. om Harman-kurvan låter för ljus)
   const k = Math.max(0, Math.min(100, corr?.strength ?? 100)) / 100;
   const c = { ...full, gains: full.gains.map((g) => +(g * k).toFixed(2)), preamp: +(full.preamp * k).toFixed(2) };
@@ -143,16 +143,20 @@ export function settingsBody() {
   const comp = ui.constant ? compensation(effective()) : 0;
   const hp = headphones().find((h) => h.id === ui.corr?.id) || BUILTIN_HEADPHONES[0];
   const sent = correctionToSend(hp);
-  const acc = accuracy(hp);
+  const hpv = withBass(hp, ui.corr?.bass);
+  const acc = accuracy(hpv);
   const out = s.output || {};
   const prof = out.key && ui.profiles[out.key];
   const freqs = Array.from({ length: 160 }, (_, i) => 20 * 1000 ** (i / 159));
-  const exact = exactCurve(hp, freqs).map((v) => v * (ui.corr?.strength ?? 100) / 100);
+  const exact = exactCurve(hpv, freqs).map((v) => v * (ui.corr?.strength ?? 100) / 100);
   const sw = (id, on, label, extra = '') => `<label class="switch"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}> ${esc(label)}</label>${extra}`;
   return `<h2>Inställningar</h2>
     <h3 class="set-h">🎧 Hörlurar</h3>
     <button class="picker" id="corr-pick" aria-label="Välj hörlurar"><span class="pi">🎧</span><span class="pv">${esc(hp.name)}</span><span class="chev">▾</span></button>
     <p class="hint small">${esc(hp.source || 'importerad')}</p>
+    ${hp.neutralBass ? `<div class="row" role="group" aria-label="Bas">${infoBtn('corrBass')}<span class="small">Bas:</span>
+      <button class="btn small ${ui.corr?.bass === 'master' ? '' : 'primary'}" id="corr-bass-listen" aria-pressed="${ui.corr?.bass !== 'master'}">Lyssning</button>
+      <button class="btn small ${ui.corr?.bass === 'master' ? 'primary' : ''}" id="corr-bass-master" aria-pressed="${ui.corr?.bass === 'master'}">Mastring (neutral)</button></div>` : ''}
     ${slider({ id: 'corr-strength', label: 'Styrka', value: ui.corr?.strength ?? 100, range: [0, 100, 5, '%'], info: 'corrStrength', resetTo: 100, kind: 'corr', key: 'strength' })}
     <div class="row">${sw('corr-level', ui.corr?.level !== false, 'Samma volym som utan korrigering')}${infoBtn('corrLevel')}</div>
     ${correctionGraphSvg({ freqs, exact, applied: appliedCurve(sent, freqs), preamp: sent.preamp })}
@@ -906,6 +910,15 @@ function bindSettings(root) {
     renderSettings();
   };
   root.querySelector('#corr-pick').onclick = pickHeadphones;
+  for (const bass of ['listen', 'master']) {
+    const b = root.querySelector(`#corr-bass-${bass}`);
+    if (b) b.onclick = async () => {
+      ui.corr = { ...ui.corr, bass };
+      await save('corr', ui.corr);
+      if (ui.status?.correction?.on) await sendCorrection(true);
+      renderSettings();
+    };
+  }
   let strengthTimer = 0;
   bindSliders(root.querySelector('#settings-body') || root, (kind, key, v) => {
     if (kind !== 'corr') return;

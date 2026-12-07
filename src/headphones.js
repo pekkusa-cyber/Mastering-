@@ -2,8 +2,9 @@
 // (PostEq.kt lägger dem ovanpå din post-EQ). Samma tersbandsmitter som PostEq.kt – ändra båda samtidigt.
 //
 // Inbyggda profiler: Anker Soundcore Liberty 4 Pro (uppmätt av DHRME) och Jabra Elite Active 75t (Rtings), korrektion från AutoEq
-// (github.com/jaakkopasanen/AutoEq, MIT-licens, © Jaakko Pasanen). Mål: Harman in-ear.
-// Förutsätter att Soundcore-appens EQ är platt/av.
+// (github.com/jaakkopasanen/AutoEq, MIT-licens, © Jaakko Pasanen). Liberty 4 Pro: mål = AutoEq in-ear + basupphöjning
+// (mätt mot målfilerna; ligger nära Harman in-ear bara i basen). Förutsätter att Soundcore-appens EQ står som vid
+// mätningen (troligen standardläget Signature – ej bekräftat); lägg inget eget EQ ovanpå.
 import { coeffs, responseDb } from './dsp/biquad.js';
 
 export const THIRD_OCTAVE = [20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800,
@@ -13,7 +14,9 @@ export const BUILTIN_HEADPHONES = [
   {
     id: 'liberty4pro',
     name: 'Soundcore Liberty 4 Pro',
-    source: 'AutoEq · DHRME-mätning · Harman in-ear',
+    source: 'AutoEq · DHRME-mätning · AutoEq in-ear + basupphöjning',
+    // Basupphöjningen i målkurvan (≈ +8 dB vid 20–50 Hz, +4 dB vid 100 Hz, +0,7 dB vid 200 Hz) – tas bort i Mastring-läget
+    neutralBass: { f: 105, q: 0.7, gain: -8 },
     text: `Preamp: -5.8 dB
 Filter 1: ON LSC Fc 105 Hz Gain -2.7 dB Q 0.70
 Filter 2: ON PK Fc 5158 Hz Gain 6.0 dB Q 1.68
@@ -66,6 +69,16 @@ export function parseParametric(text) {
 export function toThirdOctave({ preamp, filters }) {
   const gains = THIRD_OCTAVE.map((f) => filters.reduce((a, fl) => a + responseDb(coeffs(fl.type, 48000, fl.f, fl.q, fl.gain), 48000, f), 0));
   return { gains: gains.map((g) => Math.round(g * 100) / 100), preamp: Math.max(-20, Math.min(6, preamp)) };
+}
+
+/**
+ * Profilen med vald bas: 'listen' (som AutoEq ger den, med basupphöjning) eller 'master' (neutral bas: ett extra
+ * lågt hyllfilter tar bort basupphöjningen). Bara profiler med `neutralBass` har valet; övriga lämnas orörda.
+ */
+export function withBass(profile, bass) {
+  const nb = profile?.neutralBass;
+  if (bass !== 'master' || !nb) return profile;
+  return { ...profile, text: `${profile.text}\nFilter 99: ON LSC Fc ${nb.f} Hz Gain ${nb.gain} dB Q ${nb.q}` };
 }
 
 export function correctionFor(profile) {

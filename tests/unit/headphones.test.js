@@ -41,3 +41,16 @@ test('samma volym: korrigeringen nivåkompenseras till ±0,1 dB', async () => {
   const acc = accuracy(BUILTIN_HEADPHONES[0]);
   assert.ok(acc.mean < 0.3 && acc.max < 2, JSON.stringify(acc));
 });
+
+test('Mastring (neutral bas) tar bort basupphöjningen men lämnar mitten och diskanten', async () => {
+  const { BUILTIN_HEADPHONES, correctionFor, withBass } = await import('../../src/headphones.js');
+  const hp = BUILTIN_HEADPHONES.find((h) => h.id === 'liberty4pro');
+  const a = correctionFor(hp), b = correctionFor(withBass(hp, 'master'));
+  const at = (c, f) => c.gains[[20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000].indexOf(f)];
+  assert.ok(at(a, 40) - at(b, 40) > 6, 'bas −6 dB eller mer vid 40 Hz');
+  assert.ok(at(a, 100) - at(b, 100) > 3 && at(a, 100) - at(b, 100) < 6);
+  assert.ok(Math.abs(at(a, 1000) - at(b, 1000)) < 0.3 && Math.abs(at(a, 5000) - at(b, 5000)) < 0.01);
+  assert.equal(withBass(hp, 'listen'), hp);
+  const jabra = BUILTIN_HEADPHONES.find((h) => h.id === 'jabra75t');
+  assert.equal(withBass(jabra, 'master'), jabra, 'profiler utan neutralBass lämnas orörda');
+});

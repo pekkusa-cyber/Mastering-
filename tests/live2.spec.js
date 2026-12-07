@@ -236,3 +236,17 @@ test('skydd mot misstag: tryck och lodrätt svep ändrar inte ett reglage, vågr
   await expect(page.locator('#m-bright')).toHaveValue('0');
   await expect(page.locator('#confirm')).toContainText('Ångrat');
 });
+
+test('hörlurskorrigering: Bas Mastring (neutral) sänker basen och går att växla tillbaka', async ({ page }) => {
+  await page.goto('/?sim=1');
+  await page.getByLabel('Hörlurskorrigering').check();
+  await openSettings(page);
+  const bass40 = () => page.evaluate(() => window.__simCorrection?.gains?.[3]);
+  await expect.poll(bass40).toBeTruthy();
+  const before = await bass40();
+  await page.locator('#corr-bass-master').click();
+  await expect.poll(bass40).toBeLessThan(before - 6);
+  await expect(page.locator('#corr-bass-master')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#corr-bass-listen').click();
+  await expect.poll(bass40).toBeCloseTo(before, 1);
+});
