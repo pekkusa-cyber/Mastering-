@@ -78,7 +78,7 @@ export const HELP = {
       <p>Efter en ändring visas en kort ruta nere till höger i grafen (t.ex. <b>✓ Ändringen hörs nu</b>) som försvinner av sig själv.
       Tar en annan app (t.ex. Wavelet) kontrollen ligger en varning kvar tills du trycker <b>Ta tillbaka</b>.</p>
       <h3>Inställningar (⚙)</h3>
-      <p>Hörlurar (modell, Bas: Lyssning/Mastring (neutral) för Liberty 4 Pro, styrka, samma volym, graf), Jämn volym, Konstant utnivå, Volymoberoende kompression och profil
+      <p>Hörlurar (modell, Bas: Lyssning/Mastring (neutral) för Liberty 4 Pro och Jabra, styrka, samma volym, graf), Jämn volym, Konstant utnivå, Volymoberoende kompression och profil
       för enheten (byter inställning själv när hörlurarna/bilen ansluts).</p>
       <p>Använd inte Wavelet samtidigt – apparna slåss om samma ljud.</p>`,
   },

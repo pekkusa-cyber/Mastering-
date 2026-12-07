@@ -52,5 +52,7 @@ test('Mastring (neutral bas) tar bort basupphöjningen men lämnar mitten och di
   assert.ok(Math.abs(at(a, 1000) - at(b, 1000)) < 0.3 && Math.abs(at(a, 5000) - at(b, 5000)) < 0.01);
   assert.equal(withBass(hp, 'listen'), hp);
   const jabra = BUILTIN_HEADPHONES.find((h) => h.id === 'jabra75t');
-  assert.equal(withBass(jabra, 'master'), jabra, 'profiler utan neutralBass lämnas orörda');
+  const j2 = correctionFor(withBass(jabra, 'master')), j1 = correctionFor(jabra);
+  assert.ok(at(j1, 40) - at(j2, 40) > 6 && Math.abs(at(j1, 5000) - at(j2, 5000)) < 0.01, 'Jabra: neutral bas tar bort basen, diskanten orörd');
+  assert.equal(withBass({ ...jabra, neutralBass: undefined }, 'master').text, jabra.text, 'profiler utan neutralBass lämnas orörda');
 });

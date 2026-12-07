@@ -32,7 +32,9 @@ Filter 10: ON PK Fc 536 Hz Gain -0.3 dB Q 2.55`,
   {
     id: 'jabra75t',
     name: 'Jabra Elite Active 75t',
-    source: 'AutoEq · Rtings-mätning · HMS II.3 in-ear',
+    source: 'AutoEq · Rtings-mätning · Harman in-ear 2019 (inkl. basupphöjning)',
+    // Harman 2019 har samma basupphöjning över AutoEq in-ear som Liberty-målet (≈ +9 dB vid 20 Hz, +4 dB vid 100 Hz, +0,6 dB vid 200 Hz)
+    neutralBass: { f: 105, q: 0.7, gain: -8 },
     text: `Preamp: -4.6 dB
 Filter 1: ON LSC Fc 105 Hz Gain -6.6 dB Q 0.70
 Filter 2: ON PK Fc 158 Hz Gain 6.1 dB Q 0.87
