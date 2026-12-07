@@ -120,6 +120,19 @@ test('hörlurskorrigering: Liberty 4 Pro inbyggd, samma volym, graf och import f
   await expect(page.locator('label.rb:has(#corr)')).toHaveClass(/\bon\b/);
 });
 
+test('hörlurskorrigering: byt till Jabra Elite Active 75t och tillbaka', async ({ page }) => {
+  await page.goto('/?sim=1');
+  await page.getByLabel('Hörlurskorrigering').check();
+  await openSettings(page);
+  await page.getByRole('button', { name: 'Välj hörlurar' }).click();
+  await page.getByRole('button', { name: /Jabra Elite Active 75t/ }).click();
+  await expect.poll(() => page.evaluate(() => window.__simCorrection?.name)).toBe('Jabra Elite Active 75t');
+  await expect(page.locator('#corr-pick')).toContainText('Jabra Elite Active 75t');
+  await page.getByRole('button', { name: 'Välj hörlurar' }).click();
+  await page.getByRole('button', { name: /Soundcore Liberty 4 Pro/ }).click();
+  await expect.poll(() => page.evaluate(() => window.__simCorrection?.name)).toBe('Soundcore Liberty 4 Pro');
+});
+
 test('profil per enhet: sparas och används när enheten ansluts', async ({ page }) => {
   await page.goto('/?sim=1');
   await pick(page, 'Preset', 'Bas varm');

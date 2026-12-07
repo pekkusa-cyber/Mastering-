@@ -20,6 +20,16 @@ test('trasig text ger begripligt fel', () => {
   assert.throws(() => parseParametric('hej'), /Hittade inga filter/);
 });
 
+test('Jabra Elite Active 75t finns inbyggd och följs av tersbanden', async () => {
+  const { BUILTIN_HEADPHONES, correctionFor, accuracy } = await import('../../src/headphones.js');
+  const hp = BUILTIN_HEADPHONES.find((h) => h.id === 'jabra75t');
+  assert.ok(hp && hp.name === 'Jabra Elite Active 75t');
+  assert.equal(parseParametric(hp.text).filters.length, 10);
+  assert.equal(correctionFor(hp).gains.length, 31);
+  const acc = accuracy(hp);
+  assert.ok(acc.mean < 0.6 && acc.max < 3, JSON.stringify(acc));
+});
+
 test('samma volym: korrigeringen nivåkompenseras till ±0,1 dB', async () => {
   const { BUILTIN_HEADPHONES, correctionFor, loudnessDelta, withLevelComp, accuracy } = await import('../../src/headphones.js');
   const c = correctionFor(BUILTIN_HEADPHONES[0]);

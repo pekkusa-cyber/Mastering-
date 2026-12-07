@@ -1,7 +1,7 @@
 // Hörlurskorrigering (som AutoEq i Wavelet): parametriska filter → 31 tersband som skickas till live-motorn
 // (PostEq.kt lägger dem ovanpå din post-EQ). Samma tersbandsmitter som PostEq.kt – ändra båda samtidigt.
 //
-// Inbyggd profil: Anker Soundcore Liberty 4 Pro, uppmätt av DHRME, korrektion från AutoEq
+// Inbyggda profiler: Anker Soundcore Liberty 4 Pro (uppmätt av DHRME) och Jabra Elite Active 75t (Rtings), korrektion från AutoEq
 // (github.com/jaakkopasanen/AutoEq, MIT-licens, © Jaakko Pasanen). Mål: Harman in-ear.
 // Förutsätter att Soundcore-appens EQ är platt/av.
 import { coeffs, responseDb } from './dsp/biquad.js';
@@ -25,6 +25,22 @@ Filter 7: ON PK Fc 2466 Hz Gain -1.3 dB Q 2.08
 Filter 8: ON PK Fc 40 Hz Gain -0.6 dB Q 2.19
 Filter 9: ON PK Fc 3655 Hz Gain 1.4 dB Q 4.05
 Filter 10: ON PK Fc 536 Hz Gain -0.3 dB Q 2.55`,
+  },
+  {
+    id: 'jabra75t',
+    name: 'Jabra Elite Active 75t',
+    source: 'AutoEq · Rtings-mätning · HMS II.3 in-ear',
+    text: `Preamp: -4.6 dB
+Filter 1: ON LSC Fc 105 Hz Gain -6.6 dB Q 0.70
+Filter 2: ON PK Fc 158 Hz Gain 6.1 dB Q 0.87
+Filter 3: ON PK Fc 54 Hz Gain -3.8 dB Q 0.94
+Filter 4: ON PK Fc 1204 Hz Gain -3.3 dB Q 1.68
+Filter 5: ON PK Fc 760 Hz Gain 1.9 dB Q 2.36
+Filter 6: ON HSC Fc 10000 Hz Gain -13.8 dB Q 0.70
+Filter 7: ON PK Fc 9923 Hz Gain -0.3 dB Q 4.28
+Filter 8: ON PK Fc 3930 Hz Gain 1.8 dB Q 2.92
+Filter 9: ON PK Fc 7668 Hz Gain -3.7 dB Q 2.74
+Filter 10: ON PK Fc 3232 Hz Gain 1.1 dB Q 4.21`,
   },
 ];
 
