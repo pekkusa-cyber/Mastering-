@@ -30,6 +30,18 @@ test('Jabra Elite Active 75t finns inbyggd och följs av tersbanden', async () =
   assert.ok(acc.mean < 0.6 && acc.max < 3, JSON.stringify(acc));
 });
 
+test('JBL Tour Pro 3 finns inbyggd, följs av tersbanden och har neutral bas', async () => {
+  const { BUILTIN_HEADPHONES, correctionFor, accuracy, withBass } = await import('../../src/headphones.js');
+  const hp = BUILTIN_HEADPHONES.find((h) => h.id === 'jbltourpro3');
+  assert.ok(hp && hp.name === 'JBL Tour Pro 3');
+  assert.equal(parseParametric(hp.text).filters.length, 10);
+  assert.equal(correctionFor(hp).gains.length, 31);
+  const acc = accuracy(hp);
+  assert.ok(acc.mean < 0.6 && acc.max < 3, JSON.stringify(acc));
+  const a = correctionFor(hp), b = correctionFor(withBass(hp, 'master'));
+  assert.ok(a.gains[5] - b.gains[5] > 4 && Math.abs(a.gains[24] - b.gains[24]) < 0.01, 'neutral bas tar bort basen, diskanten orörd');
+});
+
 test('samma volym: korrigeringen nivåkompenseras till ±0,1 dB', async () => {
   const { BUILTIN_HEADPHONES, correctionFor, loudnessDelta, withLevelComp, accuracy } = await import('../../src/headphones.js');
   const c = correctionFor(BUILTIN_HEADPHONES[0]);

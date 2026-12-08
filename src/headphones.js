@@ -1,7 +1,7 @@
 // Hörlurskorrigering (som AutoEq i Wavelet): parametriska filter → 31 tersband som skickas till live-motorn
 // (PostEq.kt lägger dem ovanpå din post-EQ). Samma tersbandsmitter som PostEq.kt – ändra båda samtidigt.
 //
-// Inbyggda profiler: Anker Soundcore Liberty 4 Pro (uppmätt av DHRME) och Jabra Elite Active 75t (Rtings), korrektion från AutoEq
+// Inbyggda profiler: Anker Soundcore Liberty 4 Pro och JBL Tour Pro 3 (uppmätta av DHRME) och Jabra Elite Active 75t (Rtings), korrektion från AutoEq
 // (github.com/jaakkopasanen/AutoEq, MIT-licens, © Jaakko Pasanen). Liberty 4 Pro: mål = AutoEq in-ear + basupphöjning
 // (mätt mot målfilerna; ligger nära Harman in-ear bara i basen). Förutsätter att Soundcore-appens EQ står som vid
 // mätningen (troligen standardläget Signature – ej bekräftat); lägg inget eget EQ ovanpå.
@@ -46,6 +46,24 @@ Filter 7: ON PK Fc 9923 Hz Gain -0.3 dB Q 4.28
 Filter 8: ON PK Fc 3930 Hz Gain 1.8 dB Q 2.92
 Filter 9: ON PK Fc 7668 Hz Gain -3.7 dB Q 2.74
 Filter 10: ON PK Fc 3232 Hz Gain 1.1 dB Q 4.21`,
+  },
+  {
+    id: 'jbltourpro3',
+    name: 'JBL Tour Pro 3',
+    source: 'AutoEq · DHRME-mätning (eq off) · samma mål som Liberty 4 Pro (AutoEq in-ear + basupphöjning)',
+    // Samma mätare och målkurva som Liberty 4 Pro → samma basupphöjning att ta bort i Mastring-läget
+    neutralBass: { f: 105, q: 0.7, gain: -8 },
+    text: `Preamp: -1.6 dB
+Filter 1: ON LSC Fc 105 Hz Gain -2.0 dB Q 0.70
+Filter 2: ON PK Fc 47 Hz Gain -1.9 dB Q 1.15
+Filter 3: ON PK Fc 85 Hz Gain 2.8 dB Q 1.37
+Filter 4: ON PK Fc 217 Hz Gain -0.8 dB Q 1.26
+Filter 5: ON PK Fc 831 Hz Gain 0.7 dB Q 2.81
+Filter 6: ON HSC Fc 10000 Hz Gain -2.2 dB Q 0.70
+Filter 7: ON PK Fc 6712 Hz Gain 1.7 dB Q 6.00
+Filter 8: ON PK Fc 9195 Hz Gain 1.8 dB Q 3.44
+Filter 9: ON PK Fc 1390 Hz Gain -0.6 dB Q 2.66
+Filter 10: ON PK Fc 3625 Hz Gain 1.0 dB Q 4.04`,
   },
 ];
 
