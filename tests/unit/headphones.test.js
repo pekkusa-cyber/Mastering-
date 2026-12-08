@@ -42,6 +42,16 @@ test('JBL Tour Pro 3 finns inbyggd, följs av tersbanden och har neutral bas', a
   assert.ok(a.gains[5] - b.gains[5] > 4 && Math.abs(a.gains[24] - b.gains[24]) < 0.01, 'neutral bas tar bort basen, diskanten orörd');
 });
 
+test('JBL Tour Pro 3 (ANC på) finns inbyggd utan neutral-bas-växel', async () => {
+  const { BUILTIN_HEADPHONES, correctionFor, accuracy } = await import('../../src/headphones.js');
+  const hp = BUILTIN_HEADPHONES.find((h) => h.id === 'jbltourpro3anc');
+  assert.ok(hp && /ANC på/.test(hp.name) && !hp.neutralBass);
+  assert.equal(parseParametric(hp.text).filters.length, 10);
+  assert.equal(correctionFor(hp).gains.length, 31);
+  const acc = accuracy(hp);
+  assert.ok(acc.mean < 0.8 && acc.max < 3.5, JSON.stringify(acc));
+});
+
 test('samma volym: korrigeringen nivåkompenseras till ±0,1 dB', async () => {
   const { BUILTIN_HEADPHONES, correctionFor, loudnessDelta, withLevelComp, accuracy } = await import('../../src/headphones.js');
   const c = correctionFor(BUILTIN_HEADPHONES[0]);
