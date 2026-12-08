@@ -1164,3 +1164,8 @@ dialog.songsheet .sh-danger { display: block; width: 100%; margin: 14px 0 2px; m
 #spanel .feqnudge .btn { padding-top: 5px; padding-bottom: 5px; min-height: 30px; }
 #spanel .feqon .feqtype .picker { min-height: 30px; height: 30px; }
 @media (max-width: 380px) { #spanel .feqon { flex-wrap: wrap; } #spanel .feqon .feqtype { flex: 1 1 100px; } }
+
+/* Precis-EQ: reglagen växer med panelen när det finns plats (expanderat), men tar ingen extra höjd i halv vy */
+#spanel .feqf { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+#spanel .feqf .faders { flex: 1 1 auto; min-height: 0; }
+#spanel .feqf .faders .vrow { flex: 1 1 0; height: auto; min-height: 22px; }
