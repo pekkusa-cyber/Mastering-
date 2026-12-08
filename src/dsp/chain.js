@@ -8,6 +8,7 @@ import { deEsser, glitterFilter } from './splitdyn.js';
 import { EQ_CUTOFFS, MBC_CUTOFFS, MATCH_FREQS, inputStage } from '../master.js';
 import { PEQ_BANDS } from '../chain.js';
 import { QEQ_BANDS } from '../quick.js';
+import { PrecisEq } from './feq.js';
 
 export const BLOCK = 1024;
 const SUB = 64; // EQ-ändringar sker i små steg var 64:e sampel
@@ -83,6 +84,7 @@ export class PreChain {
     this.post = new EqBank(fs, graphicBands(EQ_CUTOFFS));
     this.peq = new EqBank(fs, PEQ_BANDS.map((b) => ({ type: b.type, f: b.freq, q: b.q })));
     this.qeq = new EqBank(fs, QEQ_BANDS.map((b) => ({ ...b }))); // Snabb-reglagens klang (quick.js)
+    this.feq = new PrecisEq(fs); // Precis-EQ (feq.js): fria band, notch, pass och dynamiska band – efter Snabb-EQ
     this.deEss = deEsser(fs);
     this.glitter = glitterFilter(fs);
     this.glue = new Compressor(fs);
@@ -106,6 +108,7 @@ export class PreChain {
     this.post.setGains(p.postEq.map((b) => b.gain));
     this.peq.setBands(p.peq || []);
     this.qeq.setGains(p.qeq || []);
+    this.feq.set(p.feq || []);
     p.mbc.forEach((b, i) => this.comps[i].set(b));
     this.mbcActive = p.mbc.some((b) => b.ratio > 1.0001 || b.preGain !== 0 || b.postGain !== 0) || p.kickPunch !== 0;
     this.kick.set(p.kickPunch);
@@ -160,6 +163,7 @@ export class PreChain {
     this.post.run(L, R, n);
     this.peq.run(L, R, n);
     this.qeq.run(L, R, n);
+    this.feq.run(L, R, n);
     if (this.delta === 'deEss') {
       // Δ: originalet minus de-esserns resultat = bara det som tas bort
       if (this.tmp[0].length < n) this.tmp = [new Float32Array(n), new Float32Array(n)];

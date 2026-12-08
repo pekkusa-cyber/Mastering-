@@ -4,6 +4,7 @@
 //         → true-peak-limiter (lookahead, 4x) → utgång.
 import { EQ_CUTOFFS, MBC_CUTOFFS, RANGES, sanitize as sanitizeLive } from './chain.js';
 import { QEQ_BANDS, applyQuick, quickNeutral, sanitizeQuick } from './quick.js';
+import { feqNeutral, sanitizeFeq } from './feq.js';
 
 export const MATCH_FREQS = [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
@@ -38,7 +39,7 @@ export const FILE_RANGES = {
 };
 
 /** Delar av filkedjan som kan slås av var för sig (av = neutral). Limitern är alltid på (taket ska hållas). */
-export const FILE_STAGES = ['trim', 'preEq', 'match', 'mbc0', 'mbc1', 'mbc2', 'mbc3', 'kick', 'postEq', 'deEss', 'glitter', 'width', 'glue', 'clip', 'quick', 'output'];
+export const FILE_STAGES = ['trim', 'preEq', 'match', 'mbc0', 'mbc1', 'mbc2', 'mbc3', 'kick', 'postEq', 'deEss', 'glitter', 'width', 'glue', 'clip', 'quick', 'feq', 'output'];
 
 export function applyFileEnables(params, enabled = {}) {
   const p = structuredClone(sanitizeFile(params));
@@ -51,6 +52,7 @@ export function applyFileEnables(params, enabled = {}) {
   if (off('match')) p.matchEq.forEach((b) => { b.gain = 0; });
   p.mbc.forEach((b, i) => { if (off(`mbc${i}`)) Object.assign(b, { ratio: 1, preGain: 0, postGain: 0 }); });
   if (off('kick')) p.kickPunch = 0;
+  if (off('feq')) p.feq.forEach((b) => { b.on = false; });
   if (off('postEq')) { p.postEq.forEach((b) => { b.gain = 0; }); p.peq.forEach((b) => { b.gain = 0; }); }
   if (off('deEss')) p.deEss = 0;
   if (off('glitter')) p.glitter = 0;
@@ -83,6 +85,7 @@ export function fileNeutral() {
     clip: 0,
     quick: quickNeutral(),
     qeq: QEQ_BANDS.map(() => 0), // Snabb-EQ:ts bandgain – räknas fram av Snabb-reglagen (se quick.js), sparas aldrig för hand
+    feq: feqNeutral(), // Precis-EQ (feq.js)
     ceiling: -1,
     limRelease: 80,
     target: 'streaming',
@@ -121,6 +124,7 @@ export function sanitizeFile(p) {
     clip: c(s.clip, R.clip, n.clip),
     quick: sanitizeQuick(s.quick),
     qeq: QEQ_BANDS.map((_, i) => c(s.qeq?.[i], RANGES.eqGain, 0)),
+    feq: sanitizeFeq(s.feq),
     ceiling: c(s.ceiling, R.ceiling, n.ceiling),
     limRelease: c(s.limRelease, R.limRelease, n.limRelease),
     target: TARGETS.some((t) => t.id === s.target) ? s.target : n.target,

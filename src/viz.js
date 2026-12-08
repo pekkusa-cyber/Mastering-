@@ -3,6 +3,7 @@
 // Kompression: små diagram, ett per band (in-nivå → ut-nivå), så att färg inte behövs för att skilja banden.
 import { EQ_CUTOFFS, MBC_NAMES, peqDb } from './chain.js';
 import { quickEqDb } from './quick.js';
+import { feqDb } from './feq.js';
 import { gainComputer } from './dsp/dynamics.js';
 import { THIRD_OCTAVE } from './headphones.js';
 import { esc } from './ui.js';
@@ -118,13 +119,18 @@ export function eqAxisHtml({ H = 240, range = 12 } = {}) {
   return `<div class="eqaxis" aria-hidden="true">${hz}${db}</div>`;
 }
 
-export function spectrumEqSvg({ bands = null, edges = [], p, handles = [], H = 120, range = 12, W = 340 }) {
+export function spectrumEqSvg({ bands = null, edges = [], p, handles = [], H = 120, range = 12, W = 340, fine = null, marker = null }) {
   const n = 120;
   const fs = Array.from({ length: n }, (_, i) => FMIN * (FMAX / FMIN) ** (i / (n - 1)));
   const x = (f) => freqToX(f) * W;
   const y = (v) => 6 + ((range - Math.max(-range, Math.min(range, v))) / (2 * range)) * (H - 18);
   let bars = '';
-  if (bands?.length) {
+  if (fine?.db?.length) { // fint spektrum (tolftedels oktav) som yta – för att hitta en enskild ton
+    const base = H - 12, top = 14, span = base - top;
+    const yy = (d) => base - Math.max(0, Math.min(1, (d + 54) / 54)) * span;
+    const line = fine.freqs.map((f, i) => `${x(f).toFixed(1)},${yy(fine.db[i]).toFixed(1)}`);
+    bars = `<polygon points="${x(fine.freqs[0]).toFixed(1)},${base} ${line.join(' ')} ${x(fine.freqs[fine.freqs.length - 1]).toFixed(1)},${base}" fill="#a9c4c6" fill-opacity=".2" stroke="#a9c4c6" stroke-opacity=".55" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+  } else if (bands?.length) {
     const top = Math.max(...bands);
     bars = bands.map((d, i) => {
       const h = Math.max(1, Math.min(1, (d - top + 42) / 42) * (H - 14) * 0.8);
@@ -133,14 +139,17 @@ export function spectrumEqSvg({ bands = null, edges = [], p, handles = [], H = 1
     }).join('');
   }
   const preF = smoothCurve(EQ_CUTOFFS, p.preEq.map((b) => b.gain)), postF = smoothCurve(EQ_CUTOFFS, p.postEq.map((b) => b.gain));
-  const main = fs.map((f) => preF(f) + postF(f) + peqDb(p.peq, f) + quickEqDb(p.qeq, f));
+  const main = fs.map((f) => preF(f) + postF(f) + peqDb(p.peq, f) + quickEqDb(p.qeq, f) + feqDb(p.feq, f));
   const pts = main.map((v, i) => `${x(fs[i]).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
   const grid = [range, 0, -range].map((v) => `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? C.zero : C.grid}" ${v === 0 ? '' : 'stroke-dasharray="2 4"'}/>`).join('');
   // lodräta hjälplinjer vid de frekvenser som står som etiketter under grafen (eqAxisHtml)
   const ticks = EQ_TICKS.map((f) => `<line x1="${x(f).toFixed(1)}" x2="${x(f).toFixed(1)}" y1="6" y2="${H - 12}" stroke="${C.grid}" stroke-opacity=".6" stroke-dasharray="1 5"/>`).join('');
   const hs = handles.map((h, i) => `<g class="hnd${h.sel ? ' sel' : ''}${h.off ? ' off' : ''}" data-h="${i}">
       <circle cx="${x(h.f).toFixed(1)}" cy="${y(h.gain).toFixed(1)}" r="${h.sel ? 11 : 8}"/>
-      <text x="${x(h.f).toFixed(1)}" y="${(y(h.gain) + 3.5).toFixed(1)}" text-anchor="middle">${i + 1}</text></g>`).join('');
-  return `<svg class="screen-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Spektrum och EQ">${bars}${grid}${ticks}
+      <text x="${x(h.f).toFixed(1)}" y="${(y(h.gain) + 3.5).toFixed(1)}" text-anchor="middle">${h.label ?? i + 1}</text></g>`).join('');
+  // markör: bandets frekvens (och område) i Precis-EQ – ses även när bandet är av
+  const mk = marker ? `<rect class="feqmk" x="${x(marker.lo).toFixed(1)}" y="6" width="${Math.max(2, x(marker.hi) - x(marker.lo)).toFixed(1)}" height="${H - 18}" fill="#7ff0d4" fill-opacity=".14"/>
+    <line class="feqmk" x1="${x(marker.f).toFixed(1)}" x2="${x(marker.f).toFixed(1)}" y1="6" y2="${H - 12}" stroke="#7ff0d4" stroke-width="1.5" vector-effect="non-scaling-stroke"/>` : '';
+  return `<svg class="screen-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Spektrum och EQ">${bars}${grid}${ticks}${mk}
     <polyline fill="none" stroke="#7ff0d4" stroke-width="2.5" points="${pts}" vector-effect="non-scaling-stroke"/>${hs}</svg>`;
 }

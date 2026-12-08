@@ -7,7 +7,8 @@ import { ui, app } from '../state.js';
 import { save, load } from '../store.js';
 import { EQ_CUTOFFS, MBC_CUTOFFS, RANGES, PEQ_BANDS, MODULES, bandLabel, areaRange, moduleActive, presetEffects } from '../chain.js';
 import { FILE_RANGES, FILE_STAGES, MATCH_FREQS, TARGETS, applyFileEnables, fileCharacter, masterChecks, fileNeutral, liveToFile, sanitizeFile, exportFileSettings, parseFileSettings } from '../master.js';
-import { compareProfiles, matchEqCurve, profileFromChannels, toFileMatchEq, BAND_EDGES } from '../analysis.js';
+import { compareProfiles, matchEqCurve, profileFromChannels, toFileMatchEq, fineSpectrum, BAND_EDGES } from '../analysis.js';
+import { FEQ_RANGES, FEQ_TYPES, feqActive, feqArea, feqBand, feqLabel, feqNeutral, feqType } from '../feq.js';
 import { spectrumEqSvg, eqAxisHtml } from '../viz.js';
 import { QUICK_RANGES, QUICK_GROUPS, PUNCH_MODES, QEQ_BANDS, quickEqGains, quickIsNeutral, quickNeutral } from '../quick.js';
 import { currentRef, selectRef } from '../refs.js';
@@ -33,7 +34,7 @@ const F = (ui.file = {
   name: '', input: null, profile: null, presetId: '', params: sanitizeFile(fileNeutral()),
   enabled: {}, matchAmount: 70, result: null, rendering: false, progress: 0, msg: '', ab: 'master', matched: true, autoMatch: true,
   bits: 24, rate: 44100, exportMsg: '', versions: [], versionId: '', album: [], albumMsg: '', albumBusy: false,
-  mode: 'blocks', graph: 'wave', quickTab: 'bas', eqView1: 'graphic', eqView2: 'graphic', eqSel: 2, compSel: 'all', fargSel: 'deEss',
+  mode: 'blocks', graph: 'wave', quickTab: 'bas', eqView1: 'graphic', eqView2: 'graphic', eqSel: 2, feqSel: 0, compSel: 'all', fargSel: 'deEss',
   hearBase: false, lvlDrive: null, lvlWant: '', lvlBusy: null, solo: null, listen: null, delta: false, mono: false, sim: 'normal', loop: null, undo: [], meter: null,
   assistStep: 1, assistPick: 'B', compare: null, saved: false,
 });
@@ -127,8 +128,8 @@ const effective = () => ({ ...applyFileEnables(F.params, F.enabled), inLufs: F.i
 
 /** Solo på en hel del: bara den delen är på (ingen annan bearbetning), resten av kedjan neutral. Bara i spelaren. */
 const SOLO_STAGES = { trim: ['trim'], preEq: ['preEq'], match: ['match'], mbc: ['mbc0', 'mbc1', 'mbc2', 'mbc3', 'kick'], kick: ['kick', 'mbc0'],
-  postEq: ['postEq'], deEss: ['deEss'], glitter: ['glitter'], width: ['width'], glue: ['glue'], clip: ['clip'] };
-const SOLO_NAME = { trim: 'In', preEq: 'EQ 1', match: 'Match-EQ', mbc: 'Kompressor', kick: 'Kick-anslag', postEq: 'EQ 2', deEss: 'S-ljud', glitter: 'Mjuk topp', width: 'Bredd', glue: 'Lim', clip: 'Soft clip' };
+  postEq: ['postEq'], feq: ['feq'], deEss: ['deEss'], glitter: ['glitter'], width: ['width'], glue: ['glue'], clip: ['clip'] };
+const SOLO_NAME = { trim: 'In', preEq: 'EQ 1', match: 'Match-EQ', mbc: 'Kompressor', kick: 'Kick-anslag', postEq: 'EQ 2', feq: 'Precis-EQ', deEss: 'S-ljud', glitter: 'Mjuk topp', width: 'Bredd', glue: 'Lim', clip: 'Soft clip' };
 /** Versionen som just nu lyssnas på i Jämför (null = Original, blindtest utan val eller inte i Jämför). */
 const compareVersion = () => (F.mode === 'compare' && F.compare?.on && F.compare.on !== 'orig' ? F.versions.find((x) => x.id === F.compare.on) || null : null);
 /** En version som den hörs: dess egna inställningar, men låtens Match-EQ (referensen) hör till låten och gäller alla versioner. */
@@ -245,11 +246,12 @@ function matchArea(i) {
   const f = MATCH_FREQS, lo = i === 0 ? 20 : Math.sqrt(f[i - 1] * f[i]), hi = i === f.length - 1 ? 20000 : Math.sqrt(f[i] * f[i + 1]);
   return [lo, hi];
 }
-const areaOf = (area) => (area.startsWith('match:') ? matchArea(Number(area.split(':')[1])) : areaRange(area, F.params));
+const areaOf = (area) => (area.startsWith('match:') ? matchArea(Number(area.split(':')[1])) : area.startsWith('feq:') ? feqArea(F.params.feq[Number(area.split(':')[1])]) : areaRange(area, F.params));
 const AREA_NAME = (area) => {
   const [k, i] = area.split(':'), n = Number(i);
   if (k === 'mbc') return ['Kick', 'Mellan', 'Närvaro', 'Luft'][n];
   if (k === 'peq') return ['Bas', 'Lågmitt', 'Mitt', 'Närvaro', 'Diskant'][n];
+  if (k === 'feq') return `Precis ${n + 1} (${feqLabel(F.params.feq[n])})`;
   if (k === 'match') return `Match ${MATCH_FREQS[n] >= 1000 ? `${MATCH_FREQS[n] / 1000}k` : MATCH_FREQS[n]}`;
   return `${k === 'preEq' ? 'EQ 1' : 'EQ 2'} ${bandLabel(EQ_CUTOFFS, n)}`;
 };
@@ -560,9 +562,10 @@ function panelComp() {
   return `${fhead({ title: 'Kompressor', enableKey: 'grp_comp', soloKey: 'mbc', mod: 'comp' })}${chips}${head}${quickHint('comp')}${srows(rows)}`;
 }
 function panelEq2() {
-  const graphic = F.eqView2 === 'graphic', qv = F.eqView2 === 'quick', sel = F.eqSel, b = PEQ_BANDS[sel];
+  const graphic = F.eqView2 === 'graphic', qv = F.eqView2 === 'quick', fv = F.eqView2 === 'feq', sel = F.eqSel, b = PEQ_BANDS[sel];
+  if (fv) return panelFeq(`<div class="bandrow"><button class="chip" data-feq2="graphic">8 band</button>${PEQ_NAMES.map((n, k) => `<button class="chip" data-feq2="${k}">${n}</button>`).join('')}<button class="chip" data-feq2="quick">Snabb-EQ</button><button class="chip sel${F.params.feq.some(feqActive) ? ' touched' : ''}" data-feq2="feq">Precis${F.params.feq.some(feqActive) ? '<i aria-hidden="true"></i>' : ''}</button></div>`);
   const chips = `<div class="bandrow"><button class="chip${graphic ? ' sel' : ''}" data-feq2="graphic">8 band</button>
-    ${PEQ_NAMES.map((n, k) => `<button class="chip${!graphic && !qv && k === sel ? ' sel' : ''}" data-feq2="${k}">${n}</button>`).join('')}<button class="chip${qv ? ' sel' : ''}" data-feq2="quick">Snabb-EQ</button></div>`;
+    ${PEQ_NAMES.map((n, k) => `<button class="chip${!graphic && !qv && !fv && k === sel ? ' sel' : ''}" data-feq2="${k}">${n}</button>`).join('')}<button class="chip${qv ? ' sel' : ''}" data-feq2="quick">Snabb-EQ</button><button class="chip${fv ? ' sel' : ''}${F.params.feq.some(feqActive) ? ' touched' : ''}" data-feq2="feq">Precis${F.params.feq.some(feqActive) ? '<i aria-hidden="true"></i>' : ''}</button></div>`;
   const fromQ = quickEqGains(F.params.quick);
   const body = qv
     ? `<div class="bandrow"><small class="dim grow">Finjustera det Snabb-reglagen gör i klangen. Värdet du sätter läggs ovanpå Snabb.${fromQ.some((g) => g) ? ` Från Snabb nu: ${fromQ.map((g, k) => `${QEQ_LABELS[k]} ${g > 0 ? '+' : ''}${g.toFixed(1)}`).filter((_, k) => fromQ[k]).join(' · ')} dB.` : ''}</small>${infoBtn('fileQeq')}</div>
@@ -575,6 +578,34 @@ function panelEq2() {
         fvpath(`peq.${sel}.q`, 'Bredd (Q)', 'Bredd (Q)', RANGES.peqQ, 'peqQ', null)])}`;
   return `${fhead({ title: 'EQ 2', sub: 'efter komp.', enableKey: 'postEq', soloKey: 'postEq', mod: 'eq' })}${chips}${body}`;
 }
+/**
+ * Precis-EQ (EQ 2 → Precis): 10 fria band. Välj band, typ, frekvens och Q; "Leta" (S) låter dig höra bara området runt
+ * frekvensen så att du kan svepa fram den exakta tonen innan du sänker den. Dynamiskt band sänker bara när det blir starkt.
+ */
+function panelFeq(tabs) {
+  const i = F.feqSel, b = F.params.feq[i], t = feqType(b.type);
+  const bandChips = `<div class="bandrow feqbands" role="tablist" aria-label="Band">${F.params.feq.map((x, k) => `<button class="chip${k === i ? ' sel' : ''}${feqActive(x) ? ' touched' : ''}" role="tab" aria-selected="${k === i}" data-feqsel="${k}" aria-label="Band ${k + 1}${feqActive(x) ? ' (på)' : ''}">${k + 1}${feqActive(x) ? '<i aria-hidden="true"></i>' : ''}</button>`).join('')}</div>`;
+  const typePick = picker({ id: 'f-feq-type', label: 'Filtertyp', value: b.type, groups: [{ label: '', options: FEQ_TYPES.map((tt) => ({ value: tt.id, label: tt.name, desc: tt.help })) }] });
+  const dyn = b.type === 'bell' && b.dyn;
+  const gainRange = dyn ? [-18, 0, 0.5, 'dB'] : FEQ_RANGES.gain;
+  const faders = [fvpath(`feq.${i}.freq`, 'Frekvens', 'Frekvens', FEQ_RANGES.freq, 'feqFreq', null, { log: true })];
+  if (t.gain) faders.push(fvpath(`feq.${i}.gain`, dyn ? 'Max sänkning' : 'Höj / sänk', dyn ? 'Max sänk.' : 'Höj / sänk', gainRange, 'feqGain', null));
+  if (t.q) faders.push(fvpath(`feq.${i}.q`, 'Bredd (Q)', 'Bredd (Q)', FEQ_RANGES.q, 'feqQ', null));
+  const hz = b.freq >= 1000 ? `${(b.freq / 1000).toFixed(2).replace('.', ',')} kHz` : `${Math.round(b.freq)} Hz`;
+  const nudge = `<div class="bandrow feqnudge" role="group" aria-label="Finjustera frekvensen och leta">
+      <button type="button" class="btn small" data-fnudge="-1" aria-label="En halvton lägre">◀ ½</button>
+      <output class="grow" data-testid="feq-hz">${hz}</output>
+      <button type="button" class="btn small" data-fnudge="1" aria-label="En halvton högre">½ ▶</button>
+      <span class="bms feqleta" title="Leta: S hör bara området runt frekvensen, M hör låten utan det">${areaBtns(`feq:${i}`, `band ${i + 1}`)}${infoBtn('feqListen')}</span></div>`;
+  const dynSw = b.type === 'bell' ? `<label class="switch"><input type="checkbox" id="f-feq-dyn" ${b.dyn ? 'checked' : ''}> Dynamisk</label>${infoBtn('feqDyn')}` : '';
+  const thr = dyn ? srows([fpath(`feq.${i}.thr`, 'Startar vid (tröskel)', FEQ_RANGES.thr, 'feqThr')]) : '';
+  return `${fhead({ title: 'Precis-EQ', sub: 'efter komp.', enableKey: 'feq', soloKey: 'feq', right: infoBtn('fileFeq') })}${tabs}${bandChips}
+    <div class="bandrow feqon"><label class="switch"><input type="checkbox" id="f-feq-on" ${b.on ? 'checked' : ''}> På</label><span class="feqtype">${typePick}</span>${dynSw}<span class="grow"></span>
+      <button class="btn small" id="f-feq-reset" aria-label="Nollställ bandet" title="Nollställ bandet" ${feqEq(b, feqBand(i)) ? 'disabled' : ''}>↺</button></div>
+    ${nudge}<div class="feqf">${frow(faders)}</div>${thr}`;
+}
+const feqEq = (a, b) => ['on', 'type', 'freq', 'gain', 'q', 'dyn', 'thr'].every((k) => a[k] === b[k]);
+
 function panelFarg() {
   const s = F.fargSel;
   const chips = `<div class="bandrow">${[['deEss', 'S-ljud'], ['glitter', 'Mjuk topp'], ['width', 'Bredd'], ['glue', 'Lim']]
@@ -657,9 +688,19 @@ function meterPart() {
 /** EQ-grafen i Låt (som i Live): spektrum av låten + kurvan för det EQ-block som är valt, med Hz- och dB-axel. */
 function eqGraphHtml() {
   const b = fBlock(), p = heard(), zero = (a) => a.map((x) => ({ ...x, gain: 0 }));
-  const shown = b === 'eq1' ? { ...p, postEq: zero(p.postEq), peq: zero(p.peq), qeq: (p.qeq || []).map(() => 0) } : b === 'eq2' ? { ...p, preEq: zero(p.preEq) } : p;
-  const handles = b === 'eq2' && F.eqView2 === 'peq' ? p.peq.map((x, i) => ({ f: x.freq, gain: x.gain, sel: i === F.eqSel, off: !en('peq') || !en(`peq${i}`) })) : [];
-  return `<div class="scrbox eqgraph" data-screen="fil-eq">${spectrumEqSvg({ bands: F.profile?.bands, edges: BAND_EDGES, p: shown, handles, H: 240, W: 380 })}${eqAxisHtml()}</div>`;
+  const shown = b === 'eq1' ? { ...p, postEq: zero(p.postEq), peq: zero(p.peq), qeq: (p.qeq || []).map(() => 0), feq: (p.feq || []).map((x) => ({ ...x, on: false })) } : b === 'eq2' ? { ...p, preEq: zero(p.preEq) } : p;
+  const feqView = b === 'eq2' && F.eqView2 === 'feq';
+  const handles = b === 'eq2' && F.eqView2 === 'peq' ? p.peq.map((x, i) => ({ f: x.freq, gain: x.gain, sel: i === F.eqSel, off: !en('peq') || !en(`peq${i}`) }))
+    : feqView ? F.params.feq.map((x, i) => ({ f: x.freq, gain: feqType(x.type).gain ? x.gain : 0, sel: i === F.feqSel, off: !x.on || !en('feq'), keep: x.on || i === F.feqSel, label: i + 1 })).filter((h) => h.keep) : [];
+  const sb = feqView ? F.params.feq[F.feqSel] : null;
+  const marker = sb ? (([lo, hi]) => ({ f: sb.freq, lo, hi }))(feqArea(sb)) : null;
+  return `<div class="scrbox eqgraph" data-screen="fil-eq"${feqView ? ' data-feqgraph="1"' : ''}>${spectrumEqSvg({ bands: F.profile?.bands, edges: BAND_EDGES, p: shown, handles, H: 240, W: 380, fine: feqView ? fineOf() : null, marker })}${eqAxisHtml()}</div>`;
+}
+/** Fint spektrum av den inlästa låten (tolftedels oktav), räknas första gången Precis-EQ visas. */
+function fineOf() {
+  if (!F.input) return null;
+  if (F._fine?.src !== F.input) { try { F._fine = { src: F.input, v: fineSpectrum(F.input.channels, F.input.fs) }; } catch { F._fine = { src: F.input, v: null }; } }
+  return F._fine.v;
 }
 const refreshEqGraph = () => { const el = document.getElementById('feq'); if (el) el.innerHTML = eqGraphHtml(); };
 
@@ -1168,6 +1209,45 @@ function exportSheet() {
   const sh = d.querySelector('#f-share');
   if (sh) sh.onclick = () => doExport(true);
 }
+/** Precis-EQ: bandval, typ, på/av, dynamiskt, finjustering av frekvens, nollställ och tryck/dra i grafen för att sätta frekvensen. */
+function bindFeq(root) {
+  const cur = () => F.params.feq[F.feqSel];
+  const edit = (fn) => { pushUndo(); fn(cur()); F.versionId = ''; app.render(); paramsChanged(); };
+  root.querySelectorAll('[data-feqsel]').forEach((b) => {
+    b.onclick = () => {
+      F.feqSel = Number(b.dataset.feqsel);
+      if (F.listen?.area?.startsWith('feq:')) { F.listen = { ...F.listen, area: `feq:${F.feqSel}` }; sendMonitor(); } // Leta följer det valda bandet
+      app.render();
+    };
+  });
+  bindPicker(root, 'f-feq-type', () => ({ title: `Filtertyp – band ${F.feqSel + 1}`, value: cur().type, groups: [{ label: '', options: FEQ_TYPES.map((tt) => ({ value: tt.id, label: tt.name, desc: tt.help })) }] }),
+    (v) => edit((x) => { x.type = v; if (x.type !== 'bell') x.dyn = false; if (x.type === 'notch' && x.q < 4) x.q = 8; }));
+  const on = root.querySelector('#f-feq-on');
+  if (on) on.onchange = () => edit((x) => { x.on = on.checked; });
+  const dyn = root.querySelector('#f-feq-dyn');
+  if (dyn) dyn.onchange = () => edit((x) => { x.dyn = dyn.checked; if (x.dyn) { x.gain = Math.min(x.gain, 0) || -6; if (!x.on) x.on = true; } });
+  root.querySelectorAll('[data-fnudge]').forEach((b) => {
+    b.onclick = () => edit((x) => { x.freq = Math.min(FEQ_RANGES.freq[1], Math.max(FEQ_RANGES.freq[0], Math.round(x.freq * 2 ** (Number(b.dataset.fnudge) / 12) * 10) / 10)); });
+  });
+  (root.querySelector('#f-feq-reset') || {}).onclick = () => edit((x) => { Object.assign(x, feqBand(F.feqSel)); });
+  // Tryck eller dra i grafen: sätter det valda bandets frekvens (så att man kan svepa fram den vassa tonen mot spektrumet)
+  const box = root.querySelector('#feq');
+  if (box && !box.dataset.feqBound) {
+    box.dataset.feqBound = '1';
+    let drag = false, moved = false;
+    const at = (e) => {
+      const g = box.querySelector('[data-feqgraph]'); if (!g) return null;
+      const r = g.getBoundingClientRect(); if (!r.width) return null;
+      const t = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      return Math.round(FEQ_RANGES.freq[0] * (FEQ_RANGES.freq[1] / FEQ_RANGES.freq[0]) ** t * 10) / 10;
+    };
+    box.addEventListener('pointerdown', (e) => { if (!box.querySelector('[data-feqgraph]')) return; const f = at(e); if (f == null) return; drag = true; moved = false; pushUndo(); box.setPointerCapture?.(e.pointerId); cur().freq = f; paramsChanged(); refreshEqGraph(); e.preventDefault(); });
+    box.addEventListener('pointermove', (e) => { if (!drag) return; const f = at(e); if (f == null) return; moved = true; cur().freq = f; paramsChanged(); refreshEqGraph(); });
+    const end = () => { if (!drag) return; drag = false; F.versionId = ''; app.render(); };
+    box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+  }
+}
+
 function listenSheet() {
   const seg = (name, cur, opts) => `<div class="seg" data-lseg="${name}">${opts.map(([v, l]) => `<button data-lv="${v}" class="${cur === v ? 'sel' : ''}">${l}</button>`).join('')}</div>`;
   const d = sheet(`<h2>Lyssna</h2>
@@ -1241,7 +1321,7 @@ export function bindFil(root) {
     F.presetId = v;
     const matchEq = F.params.matchEq, mine = !!presetOf(v)?.mine;
     // Egen preset: allt du sparade (Snabb och detaljer) laddas. Inbyggd preset: Snabb följer med (Nollställ Snabb tar bort den).
-    F.params = mine ? { ...presetFileParams(), matchEq } : { ...presetFileParams(), matchEq, quick: F.params.quick, qeq: F.params.qeq };
+    F.params = mine ? { ...presetFileParams(), matchEq } : { ...presetFileParams(), matchEq, quick: F.params.quick, qeq: F.params.qeq, feq: F.params.feq }; // Precis-EQ = låtens egna snitt (som Match-EQ): följer med en inbyggd preset
     F.enabled = { ...baseState().enabled }; // presetens egna på/av (en egen inställning tar med sina; en inbyggd slår på allt)
     F.versionId = '';
     app.render();
@@ -1288,7 +1368,8 @@ export function bindFil(root) {
   root.querySelectorAll('[data-qtab]').forEach((b) => { b.onclick = () => { F.quickTab = b.dataset.qtab; F.quickPicked = true; F.lastBlock = null; app.render(); }; });
   root.querySelectorAll('[data-qg]').forEach((b) => { b.onclick = () => { pushUndo(); F.params.quick = { ...F.params.quick, glue: b.dataset.qg }; F.versionId = ''; app.render(); paramsChanged(); }; });
   root.querySelectorAll('[data-feq1]').forEach((b) => { b.onclick = () => { F.eqView1 = b.dataset.feq1; app.render(); }; });
-  root.querySelectorAll('[data-feq2]').forEach((b) => { b.onclick = () => { if (b.dataset.feq2 === 'graphic' || b.dataset.feq2 === 'quick') F.eqView2 = b.dataset.feq2; else { F.eqView2 = 'peq'; F.eqSel = Number(b.dataset.feq2); } app.render(); }; });
+  root.querySelectorAll('[data-feq2]').forEach((b) => { b.onclick = () => { if (['graphic', 'quick', 'feq'].includes(b.dataset.feq2)) F.eqView2 = b.dataset.feq2; else { F.eqView2 = 'peq'; F.eqSel = Number(b.dataset.feq2); } app.render(); }; });
+  bindFeq(root);
   root.querySelectorAll('[data-fcomp]').forEach((b) => { b.onclick = () => { F.compSel = b.dataset.fcomp === 'all' ? 'all' : Number(b.dataset.fcomp); app.render(); }; });
   root.querySelectorAll('[data-ffarg]').forEach((b) => { b.onclick = () => { F.fargSel = b.dataset.ffarg; app.render(); }; });
   root.querySelectorAll('[data-fgraph]').forEach((b) => { b.onclick = () => { F.graph = b.dataset.fgraph; F.autoEq = false; app.render(); }; });

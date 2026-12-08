@@ -97,6 +97,41 @@ export function profileFromChannels(channels, fs) {
   return finishProfile({ bandPow: Array.from(acc, (p) => (frames ? p / frames : 0)), rmsPow: rmsFrames, crest, framesPerSecond: fs / M, seconds: n / fs, source: 'fil' });
 }
 
+/**
+ * Fint spektrum av låten (för att hitta en enskild vass ton): medeleffekt per tolftedels oktav, 20 Hz–20 kHz, i dB.
+ * Tysta delar räknas inte. Svarar { freqs, db } (db relativt toppen, ≤ 0) eller null om det inte finns något att mäta.
+ */
+export function fineSpectrum(channels, fs, perOct = 12) {
+  const L = channels[0], R = channels[1] || channels[0], n = L.length, N = 16384;
+  const count = Math.floor(Math.log2(20000 / 20) * perOct) + 1;
+  const freqs = Array.from({ length: count }, (_, i) => 20 * 2 ** (i / perOct));
+  const hop = Math.max(N, Math.floor(n / 80)); // högst ~80 ramar: snabbt även för långa låtar
+  const re = new Float64Array(N), im = new Float64Array(N), win = new Float64Array(N);
+  for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (N - 1));
+  const pow = new Float64Array(N / 2);
+  let frames = 0;
+  for (let s = 0; s + N <= n; s += hop) {
+    let e = 0;
+    for (let i = 0; i < N; i++) { const v = (L[s + i] + R[s + i]) * 0.5; re[i] = v * win[i]; im[i] = 0; e += v * v; }
+    if (e / N < 1e-7) continue;
+    fft(re, im);
+    for (let k = 0; k < N / 2; k++) pow[k] += re[k] * re[k] + im[k] * im[k];
+    frames++;
+  }
+  if (!frames) return null;
+  const binHz = fs / N, half = 2 ** (0.5 / perOct);
+  const lin = freqs.map((f) => {
+    const a = f / half, b = f * half;
+    const k0 = Math.max(1, Math.floor(a / binHz)), k1 = Math.min(N / 2 - 1, Math.ceil(b / binHz));
+    if (k1 <= k0) { const k = Math.min(N / 2 - 2, Math.max(1, Math.round(f / binHz))), t = f / binHz - k; return (pow[k] * (1 - t) + pow[k + 1] * t) / frames; }
+    let sum = 0; for (let k = k0; k <= k1; k++) sum += pow[k];
+    return sum / (k1 - k0 + 1) / frames;
+  });
+  const dbs = lin.map((v) => 10 * Math.log10(Math.max(v, 1e-20)));
+  const top = Math.max(...dbs);
+  return { freqs, db: dbs.map((v) => v - top) };
+}
+
 /** Gemensam avslutning för fil- och live-profiler (live skickar samma fält från Kotlin). */
 export function finishProfile({ bandPow, rmsPow, crest, framesPerSecond, seconds, source }) {
   const level = rmsPow.length ? dB(rmsPow.reduce((a, b) => a + b, 0) / rmsPow.length) : -Infinity;

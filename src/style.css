@@ -1139,3 +1139,28 @@ dialog.songsheet .sh-danger { display: block; width: 100%; margin: 14px 0 2px; m
   padding: 6px 12px; border-radius: 14px; background: rgba(16,24,26,.95); border: 1px solid var(--solo); color: var(--dim); font-size: 11px; line-height: 1.3; text-align: center; pointer-events: none; }
 .lvlnote[hidden], body:not(:has([data-split="fil"])) .lvlnote { display: none; }
 .lvlnote b { color: var(--solo); white-space: nowrap; }
+
+/* Precis-EQ (Fil): bandval, typ, finjustering av frekvens och tryck/dra i grafen */
+.feqbands { flex-wrap: nowrap; overflow-x: auto; gap: 4px; }
+.feqbands .chip { position: relative; min-width: 36px; padding-left: 8px; padding-right: 8px; }
+.feqbands .chip i { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.feqtypes { flex-wrap: nowrap; overflow-x: auto; gap: 4px; }
+.feqtypes .chip { white-space: nowrap; }
+.feqnudge { align-items: center; gap: 6px; }
+.feqnudge .btn { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+.feqnudge output { text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.eqgraph[data-feqgraph] { touch-action: none; cursor: crosshair; }
+.eqgraph[data-feqgraph] .hnd { pointer-events: none; }
+#spanel .feqbands, #spanel .feqtypes, #spanel .feqnudge, #spanel .feqon, #spanel .feqleta { margin-top: 4px; }
+#spanel .feqbands .chip, #spanel .feqtypes .chip { padding-top: 4px; padding-bottom: 4px; }
+#spanel .feqf .faders { padding-top: 2px; }
+#spanel .feqon .feqtype { flex: 1 1 110px; min-width: 0; }
+#spanel .feqon .feqtype .picker { min-height: 32px; height: 32px; padding: 0 8px; font-size: 12.5px; width: 100%; }
+#spanel .feqon .switch { white-space: nowrap; }
+@media (max-width: 380px) { #spanel .feqbands { flex-wrap: wrap; } #spanel .feqbands .chip { flex: 0 0 calc(20% - 4px); } }
+#spanel .feqf .faders .vrow { min-height: 22px; }
+#spanel .feqbands .chip { padding-top: 3px; padding-bottom: 3px; }
+#spanel .feqbands, #spanel .feqon, #spanel .feqnudge { margin-top: 3px; }
+#spanel .feqnudge .btn { padding-top: 5px; padding-bottom: 5px; min-height: 30px; }
+#spanel .feqon .feqtype .picker { min-height: 30px; height: 30px; }
+@media (max-width: 380px) { #spanel .feqon { flex-wrap: wrap; } #spanel .feqon .feqtype { flex: 1 1 100px; } }
