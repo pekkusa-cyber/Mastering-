@@ -109,6 +109,7 @@ export const HELP = {
         <li>Live-analysen är grövre än filanalys (Android ger bara 8-bitars ljud till mätningen, och upplösningen
         under 100 Hz är grov). Referenser från filer är exaktare.</li>
         <li><b>Kalibrera mätningen</b> (Referenser): välj samma låt som fil, analysera den live och se hur mycket live-mätningen avviker per område. Under ±1,5 dB går det att lita på live.</li>
+        <li>I Fil → EQ 1 → Mot referens visar rutan <b>Vad är aktivt just nu</b> om referens, Match-EQ, Snabb och Precis-EQ påverkar ljudet.</li>
         <li>Analysen fortsätter i bakgrunden medan du lyssnar i en annan app.</li>
       </ul>`,
   },

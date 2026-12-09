@@ -87,6 +87,9 @@ test('matcha klang mot en referensfil', async ({ page }) => {
   await expect(page.getByTestId('fverdict')).toBeVisible();
   await page.getByRole('button', { name: 'Matcha klang mot referensen' }).click();
   await expect(page.locator('[data-feq1="match"]')).toHaveClass(/sel/);
+  await page.locator('[data-feq1="ref"]').click();
+  await expect(page.getByTestId('factive')).toContainText('Match-EQ');
+  await page.locator('[data-feq1="match"]').click();
   await expect(page.locator('#spanel .sl.vf')).toHaveCount(10);
 });
 

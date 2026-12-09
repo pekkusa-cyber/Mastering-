@@ -649,6 +649,20 @@ function panelOut() {
 }
 
 /** Klang mot referens (EQ 1 → Mot referens): välj referens, omdöme och Matcha. */
+/** Ruta: vad som är aktivt just nu i Fil (referens, Match-EQ, Snabb, Precis-EQ, avstängda delar). */
+function activeBox() {
+  const ref = currentRef();
+  const mg = (F.params.matchEq || []).map((b) => b.gain || 0);
+  const matchOn = F.enabled.match !== false && mg.some((g) => Math.abs(g) >= 0.05);
+  const maxM = Math.max(0, ...mg.map(Math.abs));
+  const quickOn = F.enabled.quick !== false && Object.values(F.params.quick || {}).some((v) => v && v !== 'balanced' && v !== 0);
+  const feqOn = F.enabled.feq !== false && (F.params.feq || []).filter((b) => b.on).length;
+  const off = Object.entries(F.enabled || {}).filter(([, v]) => v === false).map(([k]) => k);
+  const chip = (on, label, text) => `<span class="achip ${on ? 'on' : ''}">${on ? '●' : '○'} ${label} ${text}</span>`;
+  const off2 = off.length ? `<span class="achip">○ Avstängt: ${esc(off.join(', '))}</span>` : '';
+  return `<div class="activebox" data-testid="factive"><div class="achips">${chip(!!ref, 'Referens', ref ? `"${esc(ref.name)}" (bara jämförelse)` : 'ingen')}${chip(matchOn, 'Match-EQ', matchOn ? `PÅ ±${maxM.toFixed(1)} dB` : 'AV')}${chip(quickOn, 'Snabb', quickOn ? 'PÅ' : 'orörd')}${chip(!!feqOn, 'Precis-EQ', feqOn ? `${feqOn} band` : 'av')}${off2}</div></div>`;
+}
+
 function refPart() {
   if (!F.profile) return '<p class="hint">Välj en låt först.</p>';
   const ref = currentRef();
@@ -662,7 +676,7 @@ function refPart() {
   const upToDate = !!F.result && !F.stale && !F.rendering;
   const note = ref ? `<p class="hint small" id="f-ref-note" data-testid="fref-note">${F.rendering ? 'Räknar om jämförelsen…' : upToDate ? 'Jämförelsen är uppdaterad. Orange streckad linje i EQ-grafen = det som återstår mot referensen (0 dB = matchad).' : 'Räknar om efter din ändring…'}</p>` : '';
   const saveBtns = `<div class="btnrow"><button class="btn small" id="f-ref-save-orig">Spara originalet som referens</button><button class="btn small" id="f-ref-save-master" ${upToDate ? '' : 'disabled'}>Spara mastrad som referens</button></div>${F.refMsg ? `<p class="hint small ok" id="f-refmsg">${esc(F.refMsg)}</p>` : ''}`;
-  return `<div id="fanalys">${picker({ id: 'f-ref', label: 'Referens för filen', value: ui.refId, groups: refGroups(), placeholder: 'Ingen referens' })}${verdict}${note}
+  return `<div id="fanalys">${activeBox()}${picker({ id: 'f-ref', label: 'Referens för filen', value: ui.refId, groups: refGroups(), placeholder: 'Ingen referens' })}${verdict}${note}
     ${ref ? `${slider({ id: 'f-matchamount', label: 'Hur mycket att matcha', value: F.matchAmount, range: [0, 100, 5, '%'], info: 'matchAmount', resetTo: 70, kind: 'amount', key: 'amount' })}
       <div class="btnrow"><button class="btn small primary" id="f-match">Matcha klang mot referensen</button><button class="btn small" id="f-match-reset">Nollställ match-EQ</button></div>`
       : '<p class="hint small">Välj en referens (spara en i Analys, eller här nedan) för att jämföra och matcha klangen.</p>'}${saveBtns}</div>`;

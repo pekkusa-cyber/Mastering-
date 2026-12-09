@@ -1169,3 +1169,8 @@ dialog.songsheet .sh-danger { display: block; width: 100%; margin: 14px 0 2px; m
 #spanel .feqf { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 #spanel .feqf .faders { flex: 1 1 auto; min-height: 0; }
 #spanel .feqf .faders .vrow { flex: 1 1 0; height: auto; min-height: 22px; }
+
+.activebox .achips { display: flex; flex-wrap: wrap; gap: 6px; }
+.activebox .achip { font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--glass-line, var(--line)); opacity: .7; }
+.activebox .achip.on { opacity: 1; color: var(--accent); border-color: var(--accent); }
+.activebox .hint { margin: 4px 0 6px; }
