@@ -126,9 +126,8 @@ test('statusraden visar preset, ändrad/orörd, referens och Match-EQ hela tiden
   await go(page, 'fil');
   await loadSong(page, 'egen.wav', wav(3));
   const st = page.getByTestId('fstatus');
-  await expect(st).toContainText('Preset:');
-  await expect(st).toContainText('Referens: av');
-  await expect(st).toContainText('Match-EQ: av');
+  await expect(st).toContainText('Preset');
+  await expect(st).toContainText('Referens');
 });
 
 test('i en vanlig webbläsare öppnas Fil direkt (live kräver Android)', async ({ page }) => {
@@ -136,4 +135,19 @@ test('i en vanlig webbläsare öppnas Fil direkt (live kräver Android)', async 
   await expect(page.locator('h1')).toHaveText('Fil');
   await go(page, 'live');
   await expect(page.getByText('finns bara i Android-appen')).toBeVisible();
+});
+
+test('genvägschips i smal rubrik: Preset och Referens öppnar sina val, ⋯ har Nu-avsnitt', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto('/?sim=1&slim=1&view=fil');
+  await loadSong(page, 'egen.wav', wav(3));
+  await page.locator('[data-chip="preset"]').click();
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.locator('[data-chip="ref"]').click();
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.locator('#tools').click();
+  await expect(page.locator('#vmenu')).toContainText('Nu');
+  await expect(page.locator('#vmenu')).toContainText('Preset…');
 });

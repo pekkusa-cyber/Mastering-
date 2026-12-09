@@ -7,7 +7,7 @@ import { esc, showInfo, sheet } from './ui.js';
 import * as updater from './updater.js';
 import { load, save } from './store.js';
 import { loadRefs } from './refs.js';
-import { liveView, bindLive, initLive, changed, bindStatus, renderViz, renderSettings, openSettings, syncProfileFromStatus, renderScreen, wantsSpectrum, onSpectrumWanted, headerToggles, refreshStatus } from './views/live.js';
+import { liveView, bindLive, initLive, changed, bindStatus, renderViz, renderSettings, openSettings, syncProfileFromStatus, renderScreen, wantsSpectrum, onSpectrumWanted, headerToggles, refreshStatus, pickHeadphones, headphoneName } from './views/live.js';
 import { analysView, bindAnalys, renderSpectrum, setMonitor } from './views/analys.js';
 import { filView, bindFil, renderFilePart, stopFilePlayback } from './views/fil.js';
 import { merView, bindMer, refreshPerms, debugCard, bindDebug } from './views/mer.js';
@@ -40,8 +40,13 @@ function nav() {
   const views = VIEWS.map((v) => item(`data-view="${v.id}" aria-current="${ui.view === v.id ? 'page' : 'false'}"`, v.icon, v.label, ui.view === v.id ? 'sel' : '', ui.view === v.id ? '<span class="chk" aria-hidden="true">✓</span>' : '')).join('');
   const acts = (SLIM_ACTIONS[ui.view] || []).map(([ic, l, sel, hot]) => item(`data-click="${sel}"`, ic, l, `slim-only${hot ? ' hot' : ''}`)).join('');
   const verktyg = `${LiveDsp ? item('data-click="#settings"', '⚙', 'Inställningar', 'slim-only') : ''}${item(`data-help="${ui.view}"`, 'ⓘ', 'Hjälp', 'slim-only')}${item('data-help="guide"', '▣', 'Mastringsguide', 'vguide')}`;
+  const st = ui.status || {};
+  const nu = ui.view === 'fil' || ui.view === 'live' ? `<div class="vm-h">Nu</div>
+    ${item(`data-click="${ui.view === 'fil' ? '#f-preset' : '#preset'}"`, '🎛', 'Preset…', '', '<span class="chk">▸</span>')}
+    ${LiveDsp ? `${item('data-act="hp"', '🎧', `Hörlurar: ${esc(headphoneName())}`, '', '<span class="chk">▸</span>')}
+    <button type="button" role="menuitem" class="vm-sw" data-click="#masterlab"><span class="tx">⚡ Motor / Masterlab</span><i class="sw${st.bypass ? '' : ' on'}" aria-hidden="true"></i></button>` : ''}` : '';
   return `<nav class="vmenu" id="vmenu" aria-label="Meny" role="menu" hidden>
-    <div class="vm-h">Gå till</div>${views}
+    ${nu}<div class="vm-h">Gå till</div>${views}
     ${acts ? `<div class="vm-h slim-only">${ui.view === 'fil' ? 'Låt' : 'Preset'}</div>${acts}` : ''}
     <div class="vm-h">Mer</div>${verktyg}${ui.graphFrac != null ? item('data-act="autoh"', '↕', 'Automatisk grafhöjd') : ''}
     <div class="vm-sep"></div>
@@ -85,6 +90,8 @@ function bind() {
   for (const b of [menu, tools]) if (b && vm) b.onclick = (e) => { e.stopPropagation(); vm.hidden = !vm.hidden; b.setAttribute('aria-expanded', String(!vm.hidden)); };
   // ⋯-menyn: de dolda riktiga knapparna trycks härifrån; Smal rubrik växlar och minns valet
   root.querySelectorAll('#vmenu [data-click]').forEach((b) => { b.onclick = () => { if (vm) vm.hidden = true; root.querySelector(b.dataset.click)?.click(); }; });
+  const hpb = root.querySelector('#vmenu [data-act="hp"]');
+  if (hpb) hpb.onclick = () => { if (vm) vm.hidden = true; pickHeadphones(); };
   const ah = root.querySelector('#vmenu [data-act="autoh"]');
   if (ah) ah.onclick = () => { ui.graphFrac = null; save('sheetFrac', null); render(); };
   const sl = root.querySelector('#vmenu [data-act="slim"]');

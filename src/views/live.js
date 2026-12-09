@@ -715,7 +715,8 @@ export async function sendCorrection(on = ui.status?.correction?.on) {
   ui.status = await LiveDsp.getStatus();
 }
 
-function pickHeadphones() {
+export const headphoneName = () => (headphones().find((h) => h.id === ui.corr?.id) || BUILTIN_HEADPHONES[0]).name;
+export function pickHeadphones() {
   const d = sheet(`<h2>Hörlurar</h2>
     <div class="menu">${headphones().map((h) => `<button class="btn wide ${h.id === ui.corr.id ? 'primary' : ''}" data-hp="${esc(h.id)}">${esc(h.name)}<br><span class="small">${esc(h.source || 'importerad')}</span></button>`).join('')}</div>
     <h2 style="margin-top:14px">Importera från AutoEq</h2>

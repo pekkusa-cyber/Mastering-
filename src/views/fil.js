@@ -12,7 +12,7 @@ import { FEQ_RANGES, FEQ_TYPES, feqActive, feqArea, feqBand, feqLabel, feqNeutra
 import { spectrumEqSvg, eqAxisHtml } from '../viz.js';
 import { QUICK_RANGES, QUICK_GROUPS, PUNCH_MODES, QEQ_BANDS, quickEqGains, quickIsNeutral, quickNeutral } from '../quick.js';
 import { addRef, currentRef, selectRef } from '../refs.js';
-import { ask, bindPicker, bindSliders, esc, fmtDb, getPath, infoBtn, picker, saveFile, lastSavedFile, saveAs, eqTipText, showEqTip, setPath, sheet, slider, soloBtn, split, toggle, vfader } from '../ui.js';
+import { ask, bindPicker, openPicker, bindSliders, esc, fmtDb, getPath, infoBtn, picker, saveFile, lastSavedFile, saveAs, eqTipText, showEqTip, setPath, sheet, slider, soloBtn, split, toggle, vfader } from '../ui.js';
 import { spectrumSvg, bindSpectrum } from '../spectrum.js';
 import { decodeFile, mmss, resample } from '../audio.js';
 import { AbPlayer, RealtimePlayer, renderInWorker, renderSide } from '../filemaster.js';
@@ -20,7 +20,7 @@ import { encodeWav } from '../dsp/wav.js';
 import { truePeak } from '../dsp/truepeak.js';
 import { measure } from '../dsp/loudness.js';
 import { AUTO_STRENGTHS, AUTO_STYLES, autoMaster, diagnose, edgeLevels } from '../automaster.js';
-import { PRESET_ICONS, allPresets, presetGroups, removeUserPreset } from './live.js';
+import { PRESET_ICONS, allPresets, presetGroups, removeUserPreset, pickHeadphones, headphoneName } from './live.js';
 import { refGroups } from './analys.js';
 import { saveSong, loadSong, forgetSong, saveFileState, loadFileState } from '../filestore.js';
 import { FolderSave, folderSupported, loadExportFolder, pickExportFolder, clearExportFolder, currentFolder } from '../folder.js';
@@ -82,12 +82,14 @@ function isModified() {
   const b = baseState();
   return stateKey(F.params, F.enabled) !== stateKey(b.params, b.enabled);
 }
-/** Alltid synlig statusrad: vilken preset som gäller (och om den är ändrad), referens och Match-EQ. */
+/** Genvägar under låtraden: Preset, Hörlurar, Referens, Motor – visar läget och öppnar valet med ett tryck. */
 function statusHtml() {
-  const pr = presetOf(F.presetId), ref = currentRef(), m = isModified();
+  const pr = presetOf(F.presetId), ref = currentRef(), m = isModified(), st = ui.status || {};
   const matchOn = F.enabled.match !== false && (F.params.matchEq || []).some((b) => Math.abs(b.gain || 0) >= 0.05);
-  const part = (on, t) => `<span class="${on ? 'on' : ''}">${t}</span>`;
-  return `${part(!!pr, `Preset: <b>${esc(pr?.name || 'ingen')}</b>${pr ? (m ? ' – ändrad' : ' – orörd') : ''}`)}${part(!!ref, `Referens: <b>${esc(ref?.name || 'av')}</b>${ref ? ' (jämförelse)' : ''}`)}${part(matchOn, `Match-EQ: <b>${matchOn ? 'på' : 'av'}</b>`)}`;
+  const chip = (k, on, ico, label, val, extra = '') => `<button type="button" class="chip${on ? ' on' : ''}" data-chip="${k}"${extra}><small>${ico} ${label}</small><b>${val}</b></button>`;
+  const hp = LiveDsp ? chip('hp', !!st.correction?.on, '🎧', 'Hörlurar', `${esc(headphoneName())}${st.correction?.on ? '' : ' · av'}`) : '';
+  const motor = LiveDsp ? chip('motor', !st.bypass, '⚡', 'Motor', st.bypass ? 'Av' : 'På', ui.filePlaying ? ' disabled' : '') : '';
+  return `${chip('preset', !!pr, '🎛', 'Preset', `${esc(pr?.name || 'ingen')}${pr && m ? ' · ändrad' : ''}`)}${hp}${chip('ref', !!ref, '📎', 'Referens', `${esc(ref?.name || 'av')}${ref && matchOn ? ' · match' : ''}`)}${motor}`;
 }
 /** Uppdaterar märket "ändrad" och ↺-knappen utan att rita om sidan (körs vid varje ändring). */
 function syncModified() {
@@ -1418,6 +1420,16 @@ export function bindFil(root) {
   (root.querySelector('#f-all-on') || {}).onclick = () => { pushUndo(); F.enabled = {}; app.render(); paramsChanged(); };
   // Raden: låt, A/B, ångra, export
   (root.querySelector('#f-song') || {}).onclick = songSheet;
+  (root.querySelector('#f-status') || {}).onclick = async (e) => {
+    const k = e.target.closest('[data-chip]')?.dataset.chip;
+    if (k === 'preset') document.getElementById('f-preset')?.click();
+    else if (k === 'hp') { pickHeadphones(); setTimeout(syncModified, 800); }
+    else if (k === 'motor') { document.getElementById('masterlab')?.click(); setTimeout(syncModified, 500); }
+    else if (k === 'ref') {
+      const v = await openPicker({ title: 'Välj referens', value: ui.refId, groups: refGroups() });
+      if (v !== null) { await selectRef(v); F.refMsg = ''; app.render(); if (refAutoOn() && (!F.result || F.stale)) scheduleRefRender(300); }
+    }
+  };
   const ab = root.querySelector('#f-ab');
   const toB = root.querySelector('#f-to-b');
   if (toB && ab) toB.onclick = () => { if (F.ab !== 'master') ab.click(); };
