@@ -82,6 +82,13 @@ function isModified() {
   const b = baseState();
   return stateKey(F.params, F.enabled) !== stateKey(b.params, b.enabled);
 }
+/** Alltid synlig statusrad: vilken preset som gäller (och om den är ändrad), referens och Match-EQ. */
+function statusHtml() {
+  const pr = presetOf(F.presetId), ref = currentRef(), m = isModified();
+  const matchOn = F.enabled.match !== false && (F.params.matchEq || []).some((b) => Math.abs(b.gain || 0) >= 0.05);
+  const part = (on, t) => `<span class="${on ? 'on' : ''}">${t}</span>`;
+  return `${part(!!pr, `Preset: <b>${esc(pr?.name || 'ingen')}</b>${pr ? (m ? ' – ändrad' : ' – orörd') : ''}`)}${part(!!ref, `Referens: <b>${esc(ref?.name || 'av')}</b>${ref ? ' (jämförelse)' : ''}`)}${part(matchOn, `Match-EQ: <b>${matchOn ? 'på' : 'av'}</b>`)}`;
+}
 /** Uppdaterar märket "ändrad" och ↺-knappen utan att rita om sidan (körs vid varje ändring). */
 function syncModified() {
   if (typeof document === 'undefined') return;
@@ -90,6 +97,7 @@ function syncModified() {
     let c = pill.querySelector('#f-chg');
     if (m && !c) { c = document.createElement('small'); c.className = 'chg'; c.id = 'f-chg'; c.textContent = 'ändrad'; (pill.querySelector('.pv') || pill).after(c); } else if (!m && c) c.remove();
   }
+  const st = document.getElementById('f-status'); if (st) st.innerHTML = statusHtml();
   const r = document.getElementById('f-restore'); if (r) { r.disabled = !m; r.hidden = !m; }
   const hb = document.getElementById('f-hear');
   if (hb) { hb.hidden = !m; hb.disabled = !m; const on = m && !!F.hearBase; hb.setAttribute('aria-pressed', String(on)); hb.classList.toggle('on', on); hb.textContent = on ? 'Förinställt' : 'Mina ändringar'; }
@@ -789,7 +797,8 @@ function subbar() {
     <button class="btn small hearbtn${isModified() && F.hearBase ? ' on' : ''}" id="f-hear" aria-pressed="${isModified() && !!F.hearBase}" ${isModified() ? '' : 'disabled hidden'} title="Lyssna på presetens egna värden eller på dina ändringar">${isModified() && F.hearBase ? 'Förinställt' : 'Mina ändringar'}</button>
     <button class="btn small" id="f-restore" ${isModified() ? '' : 'disabled hidden'} aria-label="Återställ ändringar" title="Tillbaka till den valda inställningen">↺</button>
     <button class="btn small primary" id="f-auto" ${F.input && F.result ? '' : 'disabled'} aria-label="Automastra">✨ Auto</button>
-  </div>`;
+  </div>
+  <div class="fstatus" id="f-status" data-testid="fstatus">${statusHtml()}</div>`;
 }
 
 // ---- Lägen: Assistent, Jämför, Album ----

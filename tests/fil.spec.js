@@ -120,6 +120,17 @@ test('kalibrera mätningen: fil först, sedan visas avvikelsen mot live-analysen
   await expect(page.locator('#cal-file')).toContainText('samma.wav');
 });
 
+test('statusraden visar preset, ändrad/orörd, referens och Match-EQ hela tiden', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto('/?sim=1&mic=1&view=analys');
+  await go(page, 'fil');
+  await loadSong(page, 'egen.wav', wav(3));
+  const st = page.getByTestId('fstatus');
+  await expect(st).toContainText('Preset:');
+  await expect(st).toContainText('Referens: av');
+  await expect(st).toContainText('Match-EQ: av');
+});
+
 test('i en vanlig webbläsare öppnas Fil direkt (live kräver Android)', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('h1')).toHaveText('Fil');
