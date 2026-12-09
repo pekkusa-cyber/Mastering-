@@ -149,5 +149,5 @@ test('genvägschips i smal rubrik: Preset och Referens öppnar sina val, ⋯ har
   await page.keyboard.press('Escape');
   await page.locator('#tools').click();
   await expect(page.locator('#vmenu')).toContainText('Nu');
-  await expect(page.locator('#vmenu')).toContainText('Preset…');
+  await expect(page.locator('#vmenu')).toContainText('Motor');
 });

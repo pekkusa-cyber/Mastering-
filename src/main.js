@@ -42,7 +42,7 @@ function nav() {
   const verktyg = `${LiveDsp ? item('data-click="#settings"', '⚙', 'Inställningar', 'slim-only') : ''}${item(`data-help="${ui.view}"`, 'ⓘ', 'Hjälp', 'slim-only')}${item('data-help="guide"', '▣', 'Mastringsguide', 'vguide')}`;
   const st = ui.status || {};
   const nu = ui.view === 'fil' || ui.view === 'live' ? `<div class="vm-h">Nu</div>
-    ${item(`data-click="${ui.view === 'fil' ? '#f-preset' : '#preset'}"`, '🎛', 'Preset…', '', '<span class="chk">▸</span>')}
+    ${ui.view === 'live' ? item('data-click="#preset"', '🎛', 'Preset…', '', '<span class="chk">▸</span>') : ''}
     ${LiveDsp ? `${item('data-act="hp"', '🎧', `Hörlurar: ${esc(headphoneName())}`, '', '<span class="chk">▸</span>')}
     <button type="button" role="menuitem" class="vm-sw" data-click="#masterlab"><span class="tx">⚡ Motor / Masterlab</span><i class="sw${st.bypass ? '' : ' on'}" aria-hidden="true"></i></button>` : ''}` : '';
   return `<nav class="vmenu" id="vmenu" aria-label="Meny" role="menu" hidden>
