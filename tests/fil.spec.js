@@ -90,6 +90,25 @@ test('matcha klang mot en referensfil', async ({ page }) => {
   await expect(page.locator('#spanel .sl.vf')).toHaveCount(10);
 });
 
+test('referens från Fil: spara original/mastrad, grafen visar glappet och domen uppdateras av sig själv', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto('/?sim=1&mic=1&view=analys');
+  await go(page, 'fil');
+  await loadSong(page, 'egen.wav', wav(4, { gain: 0.5, seed: 3 }));
+  await block(page, 'eq1');
+  await page.locator('[data-feq1="ref"]').click();
+  await page.locator('#f-ref-save-orig').click();
+  await page.locator('dialog.ask button.primary').click();
+  await expect(page.locator('#f-refmsg')).toContainText('sparad som referens');
+  await expect(page.locator('#f-ref-save-master')).toBeVisible();
+  await page.locator('#f-ref-save-master').click();
+  await page.locator('dialog.ask button.primary').click();
+  await expect(page.locator('#f-refmsg')).toContainText('sparad som referens');
+  await page.locator('[data-feq1="ref"]').click();
+  await expect(page.getByTestId('fverdict')).toBeVisible();
+  await expect(page.locator('.refgap')).toHaveCount(1);
+});
+
 test('i en vanlig webbläsare öppnas Fil direkt (live kräver Android)', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('h1')).toHaveText('Fil');

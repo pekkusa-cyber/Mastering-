@@ -163,6 +163,15 @@ export function shapeDiff(own, ref) {
   return own.bands.map((v, i) => v - ref.bands[i] - offset);
 }
 
+/**
+ * Kvarvarande skillnad mot referensen per band (dB): vad som skulle behöva läggas till för att låten ska likna den.
+ * Samma jämförelse som compareProfiles (formen 200 Hz–5 kHz, nivån borttagen); null där referensen saknar toppen.
+ */
+export function referenceGap(own, ref, { range = 12 } = {}) {
+  const d = shapeDiff(own, ref), missing = missingTopBands(own, ref);
+  return d.map((v, i) => (missing.includes(i) ? null : +Math.max(-range, Math.min(range, -v)).toFixed(2)));
+}
+
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 
 /**

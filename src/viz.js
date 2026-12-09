@@ -119,7 +119,7 @@ export function eqAxisHtml({ H = 240, range = 12 } = {}) {
   return `<div class="eqaxis" aria-hidden="true">${hz}${db}</div>`;
 }
 
-export function spectrumEqSvg({ bands = null, edges = [], p, handles = [], H = 120, range = 12, W = 340, fine = null, marker = null }) {
+export function spectrumEqSvg({ bands = null, edges = [], p, handles = [], H = 120, range = 12, W = 340, fine = null, marker = null, gap = null }) {
   const n = 120;
   const fs = Array.from({ length: n }, (_, i) => FMIN * (FMAX / FMIN) ** (i / (n - 1)));
   const x = (f) => freqToX(f) * W;
@@ -150,6 +150,12 @@ export function spectrumEqSvg({ bands = null, edges = [], p, handles = [], H = 1
   // markör: bandets frekvens (och område) i Precis-EQ – ses även när bandet är av
   const mk = marker ? `<rect class="feqmk" x="${x(marker.lo).toFixed(1)}" y="6" width="${Math.max(2, x(marker.hi) - x(marker.lo)).toFixed(1)}" height="${H - 18}" fill="#7ff0d4" fill-opacity=".14"/>
     <line class="feqmk" x1="${x(marker.f).toFixed(1)}" x2="${x(marker.f).toFixed(1)}" y1="6" y2="${H - 12}" stroke="#7ff0d4" stroke-width="1.5" vector-effect="non-scaling-stroke"/>` : '';
+  // kvarvarande skillnad mot referensen (orange streckad): ligger linjen på 0 dB är låten matchad
+  let gp = '';
+  if (gap?.f?.length) {
+    const pts2 = gap.f.map((f, i) => (gap.v[i] == null ? null : `${x(f).toFixed(1)},${y(gap.v[i]).toFixed(1)}`)).filter(Boolean);
+    if (pts2.length > 1) gp = `<polyline class="refgap${gap.stale ? ' stale' : ''}" fill="none" stroke="#f0a63a" stroke-width="2" stroke-dasharray="6 4" stroke-opacity="${gap.stale ? '.4' : '.95'}" points="${pts2.join(' ')}" vector-effect="non-scaling-stroke"/>`;
+  }
   return `<svg class="screen-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Spektrum och EQ">${bars}${grid}${ticks}${mk}
-    <polyline fill="none" stroke="#7ff0d4" stroke-width="2.5" points="${pts}" vector-effect="non-scaling-stroke"/>${hs}</svg>`;
+    ${gp}<polyline fill="none" stroke="#7ff0d4" stroke-width="2.5" points="${pts}" vector-effect="non-scaling-stroke"/>${hs}</svg>`;
 }

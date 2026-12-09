@@ -195,6 +195,8 @@ export const HELP = {
         <li><b>Våg</b> – låtens vågform: tryck eller dra för att spola. ▶/❚❚, ■ (stopp), ⟲ loop (20 s från där du är),
         👂 Lyssna (Lika nivå, mono, lyssna som mobil/bil) och <b>Rendera</b>.</li>
         <li><b>Spektrum</b> – original, mastrat och referens.</li>
+        <li><b>EQ</b> – med en referens vald ritar grafen en <b>orange streckad linje</b>: det som återstår mot referensen efter dina ändringar. Ligger den på 0 dB är låten matchad. Jämförelsen räknas om av sig själv ett par sekunder efter din senaste ändring (utan att du trycker Rendera) – bara medan EQ-grafen eller <b>Mot referens</b> syns.</li>
+        <li><b>Referens från Fil</b> – under EQ 1 → Mot referens sparar <b>Spara originalet som referens</b> och <b>Spara mastrad som referens</b> den öppna låten som referens direkt, utan att spela upp den i Analys.</li>
         <li><b>Mätare</b> – nivå, topp och hur mycket varje del sänker – just nu medan låten spelar, annars från senaste renderingen.</li>
       </ul>
       <h3>Blocken (ljudets ordning)</h3>
