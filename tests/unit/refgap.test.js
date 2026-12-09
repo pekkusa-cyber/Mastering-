@@ -28,3 +28,12 @@ test('referenceGap: gränsas till ±12 dB och band som referensen saknar blir nu
   assert.equal(g[10], -12);
   assert.ok(g.some((v) => v === null), 'toppen saknas → null');
 });
+
+import { calibrationReport } from '../../src/analysis.js';
+test('calibrationReport: samma form → ok, avvikande topp flaggas, nivån räknas bort', () => {
+  const a = { bands: Array.from({ length: 24 }, (_, i) => -30 - i * 0.5), level: -20 };
+  const same = calibrationReport({ ...a, bands: a.bands.map((v) => v - 6), level: -26 }, a);
+  assert.equal(same.worst, 0); assert.equal(same.ok, true); assert.equal(same.levelDiff, -6);
+  const dull = calibrationReport({ ...a, bands: a.bands.map((v, i) => (i >= 22 ? v - 5 : v)) }, a);
+  assert.equal(dull.ok, false); assert.ok(dull.regions.find((r) => r.id === 'luft').diff < -3);
+});

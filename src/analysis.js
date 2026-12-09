@@ -183,6 +183,20 @@ const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
  * Spotify på mobildata skär bort allt över ca 15–16 kHz). Då ser en egen låt ut att ha 10–20 dB "för mycket luft".
  * Ett band räknas bort om referensen faller minst 12 dB mer än den egna låten jämfört med 8–10 kHz.
  */
+/**
+ * Kalibrering: samma låt mätt live (fångst) och från fil. Visar hur mycket live-mätningen avviker per band (dB, live − fil) efter att
+ * nivåskillnaden tagits bort (medel 200 Hz–5 kHz), samt per område och den största avvikelsen. Det är mätfelet i fångsten.
+ */
+export function calibrationReport(live, file) {
+  const d = shapeDiff(live, file).map((v) => +v.toFixed(2));
+  const regions = REGIONS.map((r) => {
+    const ix = BAND_CENTERS.map((f, i) => i).filter((i) => BAND_CENTERS[i] >= r.lo && BAND_CENTERS[i] < r.hi);
+    return { id: r.id, label: r.name, diff: ix.length ? +(ix.reduce((a, i) => a + d[i], 0) / ix.length).toFixed(2) : 0 };
+  });
+  const worst = Math.max(...d.map(Math.abs));
+  return { bands: d, regions, worst: +worst.toFixed(2), levelDiff: +((live.level ?? 0) - (file.level ?? 0)).toFixed(2), ok: worst <= 1.5 };
+}
+
 export function missingTopBands(own, ref) {
   const anchor = BAND_CENTERS.findIndex((f) => f > 8000); // 8–10 kHz
   const out = [];

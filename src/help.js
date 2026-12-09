@@ -108,6 +108,7 @@ export const HELP = {
         <li>Saknar referensen toppen (spelad i låg kvalitet) markeras Luft som "kan inte jämföras" och rättas inte.</li>
         <li>Live-analysen är grövre än filanalys (Android ger bara 8-bitars ljud till mätningen, och upplösningen
         under 100 Hz är grov). Referenser från filer är exaktare.</li>
+        <li><b>Kalibrera mätningen</b> (Referenser): välj samma låt som fil, analysera den live och se hur mycket live-mätningen avviker per område. Under ±1,5 dB går det att lita på live.</li>
         <li>Analysen fortsätter i bakgrunden medan du lyssnar i en annan app.</li>
       </ul>`,
   },

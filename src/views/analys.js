@@ -3,7 +3,7 @@
 import { LiveDsp, isNative } from '../livedsp.js';
 import { ui, app } from '../state.js';
 import { save } from '../store.js';
-import { compareProfiles, finishProfile, fixVariants, profileFromChannels } from '../analysis.js';
+import { calibrationReport, compareProfiles, finishProfile, fixVariants, profileFromChannels } from '../analysis.js';
 import { allEnabled, noMacros, savePreset } from '../chain.js';
 import { addRef, currentRef, deleteRef, exportRefs, importRefs, renameRef, selectRef } from '../refs.js';
 import { ask, bindPicker, esc, fmtDb, infoBtn, picker, saveAs, split } from '../ui.js';
@@ -118,6 +118,18 @@ function fixCard() {
   </div>`;
 }
 
+function calCard() {
+  const cal = ui.calFile && ui.analysis ? calibrationReport(ui.analysis.profile, ui.calFile.profile) : null;
+  return `<div class="calcard"><div class="phead"><b>Kalibrera mätningen</b>${infoBtn('calibrate')}</div>
+    <p class="hint small">Mät hur mycket live-analysen avviker: välj en ljudfil, analysera sedan samma låt live (Analysera → Resultat) och jämför.</p>
+    <div class="btnrow"><label class="btn small file">Välj samma låt som fil<input type="file" id="cal-audio" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg" hidden></label></div>
+    ${ui.calFile ? `<p class="hint small" id="cal-file">Fil: ${esc(ui.calFile.name)}</p>` : ''}
+    ${cal ? `<div id="cal-res" data-testid="calres"><p class="hint"><b>${cal.ok ? 'Live-mätningen stämmer med filen' : 'Live-mätningen avviker'}</b> – största avvikelse ${cal.worst.toFixed(1)} dB per band (nivåskillnad borttagen).</p>
+      <ul class="reflist">${cal.regions.map((r) => `<li><div>${esc(r.label)}</div><span class="grow"></span><b>${r.diff > 0 ? '+' : ''}${r.diff.toFixed(1)} dB</b></li>`).join('')}</ul></div>`
+      : ui.calFile ? '<p class="hint small">Analysera nu samma låt live så visas avvikelsen här.</p>' : ''}
+  </div>`;
+}
+
 function refsCard() {
   return `<section class="card" id="refs">
     <div class="phead"><b>Referenser</b>${infoBtn('references')}<span class="grow"></span></div>
@@ -134,6 +146,7 @@ function refsCard() {
       <label class="btn small file">Importera<input type="file" id="ref-import" accept=".json,application/json" multiple hidden></label>
     </div>
     ${ui.refMsg ? `<p class="hint" id="refmsg">${esc(ui.refMsg)}</p>` : ''}
+    ${calCard()}
   </section>`;
 }
 
@@ -288,6 +301,12 @@ export function bindAnalys(root) {
     let n = 0; const bad = [];
     for (const f of files) { try { n += await importRefs(await f.text()); } catch (err) { bad.push(`${f.name}: ${err.message}`); } }
     ui.refMsg = bad.length ? `${n} referenser importerade. ${bad.join(' · ')}` : `${n} referenser importerade.`;
+    app.render();
+  };
+  (root.querySelector('#cal-audio') || {}).onchange = async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    try { const a = await decodeFile(f); ui.calFile = { name: f.name, profile: profileFromChannels(a.channels, a.fs) }; } catch (err) { ui.refMsg = err.message; }
     app.render();
   };
   (root.querySelector('#ref-audio') || {}).onchange = async (e) => {

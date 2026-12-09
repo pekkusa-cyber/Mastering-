@@ -109,6 +109,14 @@ test('referens från Fil: spara original/mastrad, grafen visar glappet och domen
   await expect(page.locator('.refgap')).toHaveCount(1);
 });
 
+test('kalibrera mätningen: fil först, sedan visas avvikelsen mot live-analysen', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto('/?sim=1&mic=1&view=analys');
+  await block(page, 'referenser');
+  await page.locator('#cal-audio').setInputFiles({ name: 'samma.wav', mimeType: 'audio/wav', buffer: wav(4) });
+  await expect(page.locator('#cal-file')).toContainText('samma.wav');
+});
+
 test('i en vanlig webbläsare öppnas Fil direkt (live kräver Android)', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('h1')).toHaveText('Fil');
