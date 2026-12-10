@@ -1531,8 +1531,11 @@ export function bindFil(root) {
   // Referens och match-EQ
   bindPicker(root, 'f-ref', () => ({ title: 'Välj referens', value: ui.refId, groups: refGroups() }), async (v) => { await selectRef(v); F.refMsg = ''; app.render(); if (refAutoOn() && (!F.result || F.stale)) scheduleRefRender(300); });
   const fm = root.querySelector('#f-match');
-  if (fm) fm.onclick = () => {
-    // Utgår från det mastrade resultatet om det finns – då räknas presetens EQ med och upprepade tryck förfinar
+  if (fm) fm.onclick = async () => {
+    // Utgår från det mastrade resultatet – då räknas presetens EQ och redan gjord match med och upprepade tryck förfinar.
+    // Är resultatet föråldrat (du har ändrat något sedan senaste renderingen) räknas det om först, annars läggs en gammal skillnad på.
+    if (F.stale || !F.result) await doRender({ quiet: true });
+    if (!currentRef()) return;
     pushUndo();
     const own = F.result?.profile || F.profile;
     const add = toFileMatchEq(matchEqCurve(own, currentRef().profile, { amount: F.matchAmount / 100 }));
