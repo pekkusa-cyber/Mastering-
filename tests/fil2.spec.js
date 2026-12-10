@@ -571,6 +571,28 @@ test('Spara i Mina inställningar: syns i Huvudpreset bland de inbyggda, går at
 });
 
 
+test('egen preset med sparad Match-EQ: matchningen kommer tillbaka när presetten väljs', async ({ page }) => {
+  test.setTimeout(180000);
+  await page.goto('/?sim=1&view=fil');
+  await loadSong(page, 'a.wav');
+  await block(page, 'eq1');
+  await page.locator('[data-feq1="match"]').click();
+  await setRange(page.locator('#f-matchEq-3-gain'), 3);
+  await page.locator('#f-song').click();
+  await page.locator('#f-export-set').click();
+  await page.locator('#ss-name').fill('Matchad');
+  await page.locator('#ss-mine').click();
+  await page.keyboard.press('Escape');
+  await setRange(page.locator('#f-matchEq-3-gain'), -2);
+  await page.locator('#f-preset').click();
+  await page.locator('dialog[open] [role=option][data-value="jazz"]').click();
+  await page.locator('#f-preset').click();
+  await page.locator('dialog[open] .popt', { hasText: 'Matchad' }).click();
+  await block(page, 'eq1');
+  await page.locator('[data-feq1="match"]').click();
+  await expect(page.locator('#f-matchEq-3-gain')).toHaveValue('3');
+});
+
 test('Importera flera inställningar samtidigt: alla hamnar i Mina inställningar och som versioner, felaktiga fil rapporteras', async ({ page }) => {
   test.setTimeout(180000);
   const { exportFileSettings, sanitizeFile, fileNeutral } = await import('../src/master.js');

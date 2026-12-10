@@ -1363,7 +1363,9 @@ export function bindFil(root) {
     F.presetId = v;
     const matchEq = F.params.matchEq, mine = !!presetOf(v)?.mine;
     // Egen preset: allt du sparade (Snabb och detaljer) laddas. Inbyggd preset: Snabb följer med (Nollställ Snabb tar bort den).
-    F.params = mine ? { ...presetFileParams(), matchEq } : { ...presetFileParams(), matchEq, quick: F.params.quick, qeq: F.params.qeq, feq: F.params.feq }; // Precis-EQ = låtens egna snitt (som Match-EQ): följer med en inbyggd preset
+    // En egen preset med sparad Match-EQ (du matchade och sparade) laddar den matchningen; annars behålls låtens egen
+    const saved = mine ? presetFileParams().matchEq : null, hasSaved = !!saved && saved.some((b) => Math.abs(b.gain) >= 0.05);
+    F.params = mine ? { ...presetFileParams(), matchEq: hasSaved ? saved : matchEq } : { ...presetFileParams(), matchEq, quick: F.params.quick, qeq: F.params.qeq, feq: F.params.feq }; // Precis-EQ = låtens egna snitt (som Match-EQ): följer med en inbyggd preset
     F.enabled = { ...baseState().enabled }; // presetens egna på/av (en egen inställning tar med sina; en inbyggd slår på allt)
     F.versionId = '';
     app.render();
