@@ -91,6 +91,12 @@ test('matcha klang mot en referensfil', async ({ page }) => {
   await expect(page.getByTestId('factive')).toContainText('Match-EQ');
   await page.locator('[data-feq1="match"]').click();
   await expect(page.locator('#spanel .sl.vf')).toHaveCount(10);
+  // Nollställ: alla band på 0 och nollpunkten (--z) ligger på samma ställe som värdet (--p), oavsett vald preset
+  await page.locator('[data-feq1="ref"]').click();
+  await page.locator('#f-match-reset').click();
+  await page.locator('[data-feq1="match"]').click();
+  const st = await page.locator('#spanel .sl.vf').evaluateAll((els) => els.map((e) => [e.style.getPropertyValue('--p'), e.style.getPropertyValue('--z')]));
+  for (const [p, z] of st) expect(p).toBe(z);
 });
 
 test('referens från Fil: spara original/mastrad, grafen visar glappet och domen uppdateras av sig själv', async ({ page }) => {

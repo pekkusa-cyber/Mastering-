@@ -561,7 +561,7 @@ function panelEq1() {
   if (v === 'ref') return `${fhead({ title: 'EQ 1', sub: 'före komp.', enableKey: 'match', soloKey: 'match' })}${chips}${refPart()}`;
   if (v === 'match') {
     return `${fhead({ title: 'Match-EQ', sub: '10 band', enableKey: 'match', soloKey: 'match' })}${chips}
-      ${frow(MATCH_FREQS.map((f, i) => fvpath(`matchEq.${i}.gain`, f >= 1000 ? `${f / 1000} kHz` : `${f} Hz`, f >= 1000 ? `${f / 1000}k` : `${f}`, FILE_RANGES.matchGain, 'matchEq', `match:${i}`)))}`;
+      ${frow(MATCH_FREQS.map((f, i) => fvpath(`matchEq.${i}.gain`, f >= 1000 ? `${f / 1000} kHz` : `${f} Hz`, f >= 1000 ? `${f / 1000}k` : `${f}`, FILE_RANGES.matchGain, 'matchEq', `match:${i}`, { resetTo: 0 })))}`;
   }
   return `${fhead({ title: 'EQ 1', sub: 'före komp.', enableKey: 'preEq', soloKey: 'preEq', mod: 'eq' })}${chips}
     ${frow(EQ_CUTOFFS.map((_, i) => fvpath(`preEq.${i}.gain`, bandLabel(EQ_CUTOFFS, i), EQ_SHORT[i], RANGES.eqGain, `preEq.${i}.gain`, `preEq:${i}`)))}`;
