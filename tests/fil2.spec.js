@@ -53,7 +53,7 @@ test('Jämför: versioner, blindtest och Behåll', async ({ page }) => {
   await page.goto('/?sim=1&view=fil');
   await loadSong(page);
   await page.locator('#f-song').click();
-  await page.getByRole('button', { name: /Jämför versioner/ }).click();
+  await page.locator('dialog.songsheet [data-fmode="compare"]').click();
   await page.getByRole('button', { name: '+ Ny version' }).click();
   await page.locator('dialog.ask').getByRole('button', { name: 'Spara' }).click();
   await page.getByRole('button', { name: 'Stäng' }).first().click(); // tillbaka till blocken
@@ -61,7 +61,7 @@ test('Jämför: versioner, blindtest och Behåll', async ({ page }) => {
   await qt(page, 'f-clip');
   await setRange(page.locator('#f-clip'), 5);
   await page.locator('#f-song').click();
-  await page.getByRole('button', { name: /Jämför versioner/ }).click();
+  await page.locator('dialog.songsheet [data-fmode="compare"]').click();
   await page.getByRole('button', { name: '+ Ny version' }).click();
   await page.locator('dialog.ask input').fill('Hårdare');
   await page.locator('dialog.ask').getByRole('button', { name: 'Spara' }).click();
@@ -236,14 +236,14 @@ test('versionerna hör till låten: en annan låt visar inte den förras version
   await page.goto('/?sim=1&view=fil');
   await loadSong(page, 'a.wav');
   await page.locator('#f-song').click();
-  await page.getByRole('button', { name: /Jämför versioner/ }).click();
+  await page.locator('dialog.songsheet [data-fmode="compare"]').click();
   await page.getByRole('button', { name: '+ Ny version' }).click();
   await page.locator('dialog.ask').getByRole('button', { name: 'Spara' }).click();
   await expect(page.locator('[data-cslot]')).toHaveCount(2);
   await page.getByRole('button', { name: 'Stäng' }).first().click();
   await loadSong(page, 'b.wav', wav(3, { seed: 3 }));
   await page.locator('#f-song').click();
-  await page.getByRole('button', { name: /Jämför versioner/ }).click();
+  await page.locator('dialog.songsheet [data-fmode="compare"]').click();
   await expect(page.locator('[data-cslot]')).toHaveCount(1); // bara Original
 });
 
