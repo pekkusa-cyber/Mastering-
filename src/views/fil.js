@@ -814,10 +814,17 @@ function filTop() {
       </div></section></div>`;
 }
 
+/** Låt-knappen. I smal rubrik ligger den i rubrikraden (main.js header()), annars i subbar(). */
+export function songPill() {
+  return `<button class="pp" id="f-song" aria-label="Låt">🎵<b class="pv trunc">${esc(F.input ? F.name.replace(/\.[a-z0-9]+$/i, '') : 'Välj låt')}</b>${F.input ? `<small id="f-saved" title="Sparad på telefonen">${F.saved ? '✓' : ''}</small>` : ''}▾</button>`;
+}
 function subbar() {
+  const slim = !!ui.slim;
+  const status = `<div class="fstatus" id="f-status" data-testid="fstatus">${statusHtml()}</div>`;
   return `<div class="subbar" id="fsubbar">
-    <button class="pp" id="f-song" aria-label="Låt">🎵<b class="pv trunc">${esc(F.input ? F.name.replace(/\.[a-z0-9]+$/i, '') : 'Välj låt')}</b>${F.input ? `<small id="f-saved" title="Sparad på telefonen">${F.saved ? '✓' : ''}</small>` : ''}▾</button>
+    ${slim ? '' : songPill()}
     <button class="abmini ${F.ab === 'master' ? 'on' : ''}" id="f-ab" aria-pressed="${F.ab === 'master'}" aria-label="A Original / B Mastrad" ${F.input ? '' : 'disabled'}><span class="o">A</span><span class="m">B</span></button>
+    ${slim ? status : ''}
     <button class="rb sm" id="f-undo" aria-label="↶ Ångra i Fil" ${F.undo.length ? '' : 'disabled'}>↶</button>
     <button class="btn small primary" id="f-exportbtn" ${F.input ? '' : 'disabled'}>⤓ Export</button>
   </div>
@@ -827,7 +834,7 @@ function subbar() {
     <button class="btn small" id="f-restore" ${isModified() ? '' : 'disabled hidden'} aria-label="Återställ ändringar" title="Tillbaka till den valda inställningen">↺</button>
     <button class="btn small primary" id="f-auto" ${F.input && F.result ? '' : 'disabled'} aria-label="Automastra">✨ Auto</button>
   </div>
-  <div class="fstatus" id="f-status" data-testid="fstatus">${statusHtml()}</div>`;
+  ${slim ? '' : status}`;
 }
 
 // ---- Lägen: Assistent, Jämför, Album ----

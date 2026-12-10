@@ -9,7 +9,7 @@ import { load, save } from './store.js';
 import { loadRefs } from './refs.js';
 import { liveView, bindLive, initLive, changed, bindStatus, renderViz, renderSettings, openSettings, syncProfileFromStatus, renderScreen, wantsSpectrum, onSpectrumWanted, headerToggles, refreshStatus, pickHeadphones, headphoneName } from './views/live.js';
 import { analysView, bindAnalys, renderSpectrum, setMonitor } from './views/analys.js';
-import { filView, bindFil, renderFilePart, stopFilePlayback } from './views/fil.js';
+import { filView, bindFil, renderFilePart, stopFilePlayback, songPill } from './views/fil.js';
 import { merView, bindMer, refreshPerms, debugCard, bindDebug } from './views/mer.js';
 
 const root = document.getElementById('app');
@@ -23,7 +23,7 @@ const VIEWS = [
 function header() {
   const v = VIEWS.find((x) => x.id === ui.view);
   return `<header class="top">
-    <h1>${ui.view === 'live' ? 'Masterlab' : esc(v.label)}</h1>
+    ${ui.view === 'fil' && ui.slim ? `<h1 class="sr">Fil</h1><span class="songhd">${songPill()}</span>` : `<h1>${ui.view === 'live' ? 'Masterlab' : esc(v.label)}</h1>`}
     <span class="hbtns">${headerToggles()}<button class="info" id="tools" aria-label="Fler" aria-haspopup="menu" aria-expanded="false">⋯</button>${LiveDsp ? '<button class="info" id="settings" aria-label="Inställningar">⚙</button>' : ''}<button class="info" id="menu" aria-label="Meny" aria-haspopup="menu" aria-expanded="false">☰</button><button class="info" data-help="${ui.view}" aria-label="Hjälp">ⓘ</button></span>${nav()}
   </header>`;
 }

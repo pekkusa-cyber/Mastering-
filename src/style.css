@@ -1200,3 +1200,11 @@ dialog.songsheet .sh-danger { display: block; width: 100%; margin: 14px 0 2px; m
 .plock.on { border-color: var(--accent); background: rgba(94,224,192,.16); }
 #spanel.locked :is(input, .vs, .vname, .seg button, .solo, .mbtn, label.sw, .sw) { pointer-events: none; }
 #spanel.locked .sl, #spanel.locked .vrow { opacity: .55; }
+
+/* Fil i smal rubrik: låtnamnet ersätter titeln i rubrikraden (spar en rad), A/B och chips delar rad */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#app.slim .songhd { flex: 1 1 auto; min-width: 0; display: flex; }
+#app.slim .songhd .pp { flex: 1 1 auto; min-width: 0; }
+#app.slim #fsubbar { flex-wrap: nowrap; align-items: stretch; gap: 6px; }
+#app.slim #fsubbar .abmini { flex: 0 0 auto; align-self: center; }
+#app.slim #fsubbar .fstatus { flex: 1 1 0; min-width: 0; padding: 0; }
