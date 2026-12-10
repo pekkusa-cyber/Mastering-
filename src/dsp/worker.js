@@ -1,12 +1,13 @@
 // Web Worker: renderar mastringen utan att gränssnittet hackar. Meddelanden:
 //   in:  { id, channels: Float32Array[], fs, params, bypass, driveOnly }
 //   ut:  { id, progress } … sedan { id, result } eller { id, error }
-import { renderMaster } from './render.js';
+import { renderMaster, previewChannels } from './render.js';
 import { profileFromChannels, stereoInfo } from '../analysis.js';
 
 self.onmessage = (e) => {
-  const { id, channels, fs, params, bypass, driveOnly } = e.data;
+  const { id, channels, fs, params, bypass, driveOnly, preview, drive } = e.data;
   try {
+    if (preview) { const q = previewChannels({ channels, fs }, params, drive); self.postMessage({ id, result: { profile: profileFromChannels(q.channels, fs) } }); return; }
     let last = 0;
     const r = renderMaster({ channels, fs }, params, {
       bypass,

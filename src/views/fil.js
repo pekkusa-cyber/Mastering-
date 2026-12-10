@@ -15,7 +15,7 @@ import { addRef, currentRef, selectRef } from '../refs.js';
 import { ask, bindPicker, openPicker, bindSliders, esc, fmtDb, getPath, infoBtn, picker, saveFile, lastSavedFile, saveAs, eqTipText, showEqTip, setPath, sheet, slider, soloBtn, split, toggle, vfader } from '../ui.js';
 import { spectrumSvg, bindSpectrum } from '../spectrum.js';
 import { decodeFile, mmss, resample } from '../audio.js';
-import { AbPlayer, RealtimePlayer, renderInWorker, renderSide } from '../filemaster.js';
+import { AbPlayer, RealtimePlayer, renderInWorker, renderSide, renderPreview } from '../filemaster.js';
 import { encodeWav } from '../dsp/wav.js';
 import { truePeak } from '../dsp/truepeak.js';
 import { measure } from '../dsp/loudness.js';
@@ -89,7 +89,14 @@ function statusHtml() {
   const chip = (k, on, ico, label, val, extra = '') => `<button type="button" class="chip${on ? ' on' : ''}" data-chip="${k}"${extra}><small>${ico} ${label}</small><b>${val}</b></button>`;
   const hp = LiveDsp ? chip('hp', !!st.correction?.on, '🎧', 'Hörlurar', `${esc(headphoneName())}${st.correction?.on ? '' : ' · av'}`) : '';
   const motor = LiveDsp ? chip('motor', !st.bypass, '⚡', 'Motor', st.bypass ? 'Av' : 'På', ui.filePlaying ? ' disabled' : '') : '';
-  return `${chip('preset', !!pr, '🎛', 'Preset', `${esc(pr?.name || 'ingen')}${pr && m ? ' · ändrad' : ''}`)}${hp}${chip('ref', !!ref, '📎', 'Referens', `${esc(ref?.name || 'av')}${ref && matchOn ? ' · match' : ''}`)}${motor}`;
+  let refChip = chip('ref', false, '📎', 'Referens', 'av');
+  if (ref && ownProfile()) {
+    const c = compareProfiles(ownProfile(), ref.profile), bad = c.regions.filter((r) => r.status !== 'ok').length;
+    const fresh = refFresh(), cls = !fresh ? '' : c.verdict === 'ok' ? ' v-ok' : c.verdict === 'lite' ? ' v-lite' : ' v-mycket';
+    const mark = !fresh ? '…' : bad ? `! ${bad} avviker` : '✓ Grön';
+    refChip = `<button type="button" class="chip on${cls}" data-chip="ref" data-testid="refchip"><small>📎 Referens ${esc(ref.name)}${matchOn ? ' · match' : ''}</small><b>${mark}</b></button>`;
+  }
+  return `${chip('preset', !!pr, '🎛', 'Preset', `${esc(pr?.name || 'ingen')}${pr && m ? ' · ändrad' : ''}`)}${hp}${refChip}${motor}`;
 }
 /** Uppdaterar märket "ändrad" och ↺-knappen utan att rita om sidan (körs vid varje ändring). */
 function syncModified() {
@@ -343,12 +350,32 @@ function continueOrFresh() {
 let renderTimer = 0, refTimer = 0;
 /** Jämförelsen mot referensen hålls aktuell av sig själv: när en referens är vald och EQ-grafen eller Mot referens syns. */
 const refAutoOn = () => !!(F.input && currentRef() && (F.graph === 'eq' || (fBlock() === 'eq1' && F.eqView1 === 'ref')));
-function scheduleRefRender(delay = 2000) {
+/** Profil att jämföra med referensen: den snabba förhandsprofilen om den hör till nuvarande inställningar, annars senaste rendering. */
+function ownProfile() {
+  if (F.prev && F.prev.rev === (F.rev || 0)) return F.prev.profile;
+  return F.result?.profile || F.prev?.profile || F.profile;
+}
+const refFresh = () => !!(F.prev && F.prev.rev === (F.rev || 0)) || (!!F.result && !F.stale);
+let prevBusy = false;
+/** Räknar snabbt om profilen (några delar av låten) för jämförelsen mot referensen. */
+async function ensurePreview() {
+  if (!F.input || refFresh()) return;
+  const rev = F.rev || 0;
+  prevBusy = true; if (refAutoOn()) app.renderPart('fileStatus');
+  try {
+    const r = await renderPreview(F.input, effective(), F.result?.drive ?? 0);
+    if ((F.rev || 0) === rev) F.prev = { rev, profile: r.profile };
+  } catch { /* avbruten av en nyare */ }
+  prevBusy = false;
+  app.render();
+  if (!F.prev || F.prev.rev !== (F.rev || 0)) { if (refAutoOn()) scheduleRefRender(); }
+}
+function scheduleRefRender(delay = 500) {
   clearTimeout(refTimer);
   refTimer = setTimeout(() => {
     if (!F.input || !refAutoOn()) return;
-    if (F.rendering || (typeof document !== 'undefined' && document.querySelector('.vrow.dragging'))) return scheduleRefRender(700); // inte mitt i ett drag
-    doRender({ quiet: true });
+    if (document.querySelector('.vrow.dragging')) return scheduleRefRender(500); // inte mitt i ett drag
+    ensurePreview();
   }, delay);
 }
 /**
@@ -427,7 +454,7 @@ async function doRender({ quiet = false } = {}) {
 /** Läser in en låt (vald fil eller från autosparningen) och renderar den första gången. */
 async function openSong(file, { fromStore = false, state = null } = {}) {
   stopFilePlayback();
-  F.msg = ''; F.result = null; F.exportMsg = ''; F.stale = false; F.loop = null; F.listen = null; F.solo = null; F.delta = false;
+  F.msg = ''; F.result = null; F.prev = null; F.exportMsg = ''; F.stale = false; F.loop = null; F.listen = null; F.solo = null; F.delta = false;
   F.name = file.name;
   if (!fromStore) {
     // Ny låt = helt orörd: ingen preset, ingen bearbetning, allt på, inget att ångra. Bara målnivån (vald plattform) behålls.
@@ -678,13 +705,13 @@ function refPart() {
   const ref = currentRef();
   let verdict = '';
   if (ref) {
-    const c = compareProfiles(F.result?.profile || F.profile, ref.profile);
+    const c = compareProfiles(ownProfile(), ref.profile);
     const icon = { ok: '✓', lite: '!', mycket: '✕' };
     verdict = `<div class="verdict ${c.verdict}" data-testid="fverdict"><b>${esc(c.summary)}</b>${infoBtn('verdict')}</div>
       <ul class="regions">${c.regions.map((r) => `<li class="${r.status}"><span class="ic">${icon[r.status]}</span><b>${esc(r.name)}</b> ${esc(r.text)}</li>`).join('')}</ul>`;
   }
   const upToDate = !!F.result && !F.stale && !F.rendering;
-  const note = ref ? `<p class="hint small" id="f-ref-note" data-testid="fref-note">${F.rendering ? 'Räknar om jämförelsen…' : upToDate ? 'Jämförelsen är uppdaterad. Orange streckad linje i EQ-grafen = det som återstår mot referensen (0 dB = matchad).' : 'Räknar om efter din ändring…'}</p>` : '';
+  const note = ref ? `<p class="hint small" id="f-ref-note" data-testid="fref-note">${F.rendering || prevBusy ? 'Räknar om jämförelsen…' : refFresh() ? 'Jämförelsen är uppdaterad. Orange streckad linje i EQ-grafen = det som återstår mot referensen (0 dB = matchad).' : 'Räknar om efter din ändring…'}</p>` : '';
   const saveBtns = `<div class="btnrow"><button class="btn small" id="f-ref-save-orig">Spara originalet som referens</button><button class="btn small" id="f-ref-save-master" ${upToDate ? '' : 'disabled'}>Spara mastrad som referens</button></div>${F.refMsg ? `<p class="hint small ok" id="f-refmsg">${esc(F.refMsg)}</p>` : ''}`;
   return `<div id="fanalys">${activeBox()}${picker({ id: 'f-ref', label: 'Referens för filen', value: ui.refId, groups: refGroups(), placeholder: 'Ingen referens' })}${verdict}${note}
     ${ref ? `${slider({ id: 'f-matchamount', label: 'Hur mycket att matcha', value: F.matchAmount, range: [0, 100, 5, '%'], info: 'matchAmount', resetTo: 70, kind: 'amount', key: 'amount' })}
@@ -733,8 +760,8 @@ function eqGraphHtml() {
     : feqView ? F.params.feq.map((x, i) => ({ f: x.freq, gain: feqType(x.type).gain ? x.gain : 0, sel: i === F.feqSel, off: !x.on || !en('feq'), keep: x.on || i === F.feqSel, label: i + 1 })).filter((h) => h.keep) : [];
   const sb = feqView ? F.params.feq[F.feqSel] : null;
   const marker = sb ? (([lo, hi]) => ({ f: sb.freq, lo, hi }))(feqArea(sb)) : null;
-  const ref = currentRef(), own = F.result?.profile || F.profile;
-  const gap = ref && own ? { f: BAND_CENTERS, v: referenceGap(own, ref.profile), stale: !!F.stale || !F.result } : null;
+  const ref = currentRef(), own = ownProfile();
+  const gap = ref && own ? { f: BAND_CENTERS, v: referenceGap(own, ref.profile), stale: !refFresh() } : null;
   return `<div class="scrbox eqgraph" data-screen="fil-eq"${feqView ? ' data-feqgraph="1"' : ''}>${spectrumEqSvg({ bands: F.profile?.bands, edges: BAND_EDGES, p: shown, handles, H: 240, W: 380, fine: feqView ? fineOf() : null, marker, gap })}${eqAxisHtml()}</div>`;
 }
 /** Fint spektrum av den inlästa låten (tolftedels oktav), räknas första gången Precis-EQ visas. */
@@ -1411,7 +1438,7 @@ export function bindFil(root) {
   // Val i blocken
   root.querySelectorAll('[data-qtab]').forEach((b) => { b.onclick = () => { F.quickTab = b.dataset.qtab; F.quickPicked = true; F.lastBlock = null; app.render(); }; });
   root.querySelectorAll('[data-qg]').forEach((b) => { b.onclick = () => { pushUndo(); F.params.quick = { ...F.params.quick, glue: b.dataset.qg }; F.versionId = ''; app.render(); paramsChanged(); }; });
-  root.querySelectorAll('[data-feq1]').forEach((b) => { b.onclick = () => { F.eqView1 = b.dataset.feq1; app.render(); if (refAutoOn() && (!F.result || F.stale)) scheduleRefRender(300); }; });
+  root.querySelectorAll('[data-feq1]').forEach((b) => { b.onclick = () => { F.eqView1 = b.dataset.feq1; app.render(); if (refAutoOn() && !refFresh()) scheduleRefRender(150); }; });
   root.querySelectorAll('[data-feq2]').forEach((b) => { b.onclick = () => { if (['graphic', 'quick', 'feq'].includes(b.dataset.feq2)) F.eqView2 = b.dataset.feq2; else { F.eqView2 = 'peq'; F.eqSel = Number(b.dataset.feq2); } app.render(); }; });
   bindFeq(root);
   root.querySelectorAll('[data-fcomp]').forEach((b) => { b.onclick = () => { F.compSel = b.dataset.fcomp === 'all' ? 'all' : Number(b.dataset.fcomp); app.render(); }; });
@@ -1429,7 +1456,7 @@ export function bindFil(root) {
     else if (k === 'motor') { document.getElementById('masterlab')?.click(); setTimeout(syncModified, 500); }
     else if (k === 'ref') {
       const v = await openPicker({ title: 'Välj referens', value: ui.refId, groups: refGroups() });
-      if (v !== null) { await selectRef(v); F.refMsg = ''; app.render(); if (refAutoOn() && (!F.result || F.stale)) scheduleRefRender(300); }
+      if (v !== null) { await selectRef(v); F.refMsg = ''; app.render(); if (refAutoOn() && !refFresh()) scheduleRefRender(150); }
     }
   };
   const ab = root.querySelector('#f-ab');
@@ -1531,15 +1558,15 @@ export function bindFil(root) {
   });
 
   // Referens och match-EQ
-  bindPicker(root, 'f-ref', () => ({ title: 'Välj referens', value: ui.refId, groups: refGroups() }), async (v) => { await selectRef(v); F.refMsg = ''; app.render(); if (refAutoOn() && (!F.result || F.stale)) scheduleRefRender(300); });
+  bindPicker(root, 'f-ref', () => ({ title: 'Välj referens', value: ui.refId, groups: refGroups() }), async (v) => { await selectRef(v); F.refMsg = ''; app.render(); if (refAutoOn() && !refFresh()) scheduleRefRender(150); });
   const fm = root.querySelector('#f-match');
   if (fm) fm.onclick = async () => {
     // Utgår från det mastrade resultatet – då räknas presetens EQ och redan gjord match med och upprepade tryck förfinar.
     // Är resultatet föråldrat (du har ändrat något sedan senaste renderingen) räknas det om först, annars läggs en gammal skillnad på.
-    if (F.stale || !F.result) await doRender({ quiet: true });
+    await ensurePreview();
     if (!currentRef()) return;
     pushUndo();
-    const own = F.result?.profile || F.profile;
+    const own = ownProfile();
     const add = toFileMatchEq(matchEqCurve(own, currentRef().profile, { amount: F.matchAmount / 100 }));
     F.params.matchEq = F.params.matchEq.map((b, i) => ({ gain: b.gain + add[i] }));
     F.params = sanitizeFile(F.params);

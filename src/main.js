@@ -125,6 +125,7 @@ function bind() {
     render();
   };
   panelExpand();
+  panelLock();
   if (!LiveDsp && ui.view !== 'fil') return;
   ({ live: bindLive, analys: bindAnalys, fil: bindFil, mer: bindMer })[ui.view](root);
 }
@@ -156,6 +157,30 @@ function onBack() {
 }
 if (isNative) App.addListener('backButton', onBack).catch(() => {});
 if (isSim) window.__back = onBack; // testerna
+
+/**
+ * Lås per flik: reglagen i panelen är upplåsta tills du ändrar något. När du byter flik/block låses fliken du lämnade (så att en
+ * swipe aldrig ändrar något av misstag); lås-knappen på arket låser upp den igen. Nyckel = vy + block + vald underflik.
+ */
+const panelKey = () => {
+  const sub = [...root.querySelectorAll('#spanel .bandrow .sel, #spanel .qtabs .sel')].map((b) => b.textContent.trim()).join('/');
+  return `${ui.view}:${ui.blocks?.[ui.view] || ui.liveBlock || ''}:${sub}`;
+};
+ui.locks ||= new Set(); ui.touched ||= new Set();
+function panelLock() {
+  const pan = root.querySelector('#spanel'), sh = root.querySelector('.sheet2');
+  if (!pan || !sh) return;
+  const key = panelKey();
+  if (ui.lastKey && ui.lastKey !== key && ui.touched.has(ui.lastKey)) { ui.locks.add(ui.lastKey); ui.touched.delete(ui.lastKey); }
+  ui.lastKey = key;
+  const locked = ui.locks.has(key);
+  pan.classList.toggle('locked', locked);
+  sh.insertAdjacentHTML('beforeend', `<button type="button" class="plock${locked ? ' on' : ''}" id="plock" aria-pressed="${locked}" aria-label="${locked ? 'Reglagen är låsta – tryck för att låsa upp' : 'Reglagen är upplåsta – tryck för att låsa'}">${locked ? '🔒' : '🔓'}</button>`);
+  sh.querySelector('#plock').onclick = () => { const k = panelKey(); if (ui.locks.has(k)) ui.locks.delete(k); else ui.locks.add(k); ui.touched.delete(k); render(); };
+  pan.oninput = pan.onclick = (e) => {
+    if (e.type === 'input' || e.target.closest?.('[data-step], [data-dblreset], .seg button, .solo, .mbtn')) ui.touched.add(panelKey());
+  };
+}
 
 /**
  * Panelen kan tillfälligt ta grafens plats när reglagen inte ryms: knappen på panelens överkant syns bara då

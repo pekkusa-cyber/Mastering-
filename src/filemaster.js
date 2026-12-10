@@ -35,6 +35,18 @@ export function renderSide(input, params, onProgress) {
   return p;
 }
 
+let previewW = null;
+/** Snabb profil av några delar av låten (för jämförelsen mot referensen). En ny avbryter en pågående. Svarar { profile }. */
+export function renderPreview(input, params, drive) {
+  if (previewW) previewW.terminate();
+  const w = previewW = new Worker(new URL('./dsp/worker.js', import.meta.url), { type: 'module' });
+  return new Promise((resolve, reject) => {
+    w.onmessage = (e) => { const m = e.data; if (m.result) { w.terminate(); if (previewW === w) previewW = null; resolve(m.result); } if (m.error) { w.terminate(); reject(new Error(m.error)); } };
+    w.onerror = (e) => { w.terminate(); reject(new Error(e.message || 'Förhandsberäkningen misslyckades.')); };
+    w.postMessage({ id: 1, channels: input.channels, fs: input.fs, params, preview: true, drive });
+  });
+}
+
 export function cancelRender() { if (worker) { worker.terminate(); worker = null; job++; } }
 
 /** Två källor som spelar samtidigt; A/B växlar mjukt mellan dem (30 ms). */

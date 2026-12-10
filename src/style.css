@@ -1190,3 +1190,13 @@ dialog.songsheet .sh-danger { display: block; width: 100%; margin: 14px 0 2px; m
 .fstatus .chip b { display: block; font-size: 11.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fstatus .chip.on { color: var(--accent); border-color: var(--accent); }
 .fstatus .chip:disabled { opacity: .5; }
+
+.fstatus .chip.v-ok { color: #5fe3b5; border-color: #3fd3a0; background: rgba(63,211,160,.14); }
+.fstatus .chip.v-lite { color: #f0c04a; border-color: #d9a82e; background: rgba(240,192,74,.12); }
+.fstatus .chip.v-mycket { color: #ff7a72; border-color: #e0524a; background: rgba(224,82,74,.14); }
+
+/* Lås per flik: lås-knappen på arket; låst panel släpper bara igenom swipe/scroll och flikbyten */
+.plock { position: absolute; left: 14px; top: 2px; width: 34px; height: 28px; padding: 0; border-radius: 14px; border: 1px solid var(--glass-line, var(--line)); background: var(--glass, rgba(255,255,255,.05)); font-size: 14px; line-height: 1; z-index: 3; }
+.plock.on { border-color: var(--accent); background: rgba(94,224,192,.16); }
+#spanel.locked :is(input, .vs, .vname, .seg button, .solo, .mbtn, label.sw, .sw) { pointer-events: none; }
+#spanel.locked .sl, #spanel.locked .vrow { opacity: .55; }

@@ -99,3 +99,28 @@ export function renderMaster(input, params, { onProgress, bypass = false } = {})
     clippedSamples: result.clipped, bypass: false,
   };
 }
+
+/**
+ * Snabb förhandsprofil för jämförelsen mot referensen: bara några korta delar av låten (med inkörning) körs genom hela
+ * kedjan med en given drive (från senaste fulla renderingen). Formen på klangen blir densamma som i en full rendering
+ * (nivån jämförs inte), men det går ca 7 gånger snabbare. Svarar { channels, fs } att mäta spektrum på.
+ */
+export function previewChannels(input, params, drive = 0, { chunks = 8, sec = 4, warm = 1 } = {}) {
+  const fs = input.fs, src = stereo(input.channels), n = src[0].length;
+  const p = sanitizeFile({ ...params, target: 'egen', drive });
+  const seg = Math.round(sec * fs), w = Math.round(warm * fs);
+  const k = Math.max(1, Math.min(chunks, Math.floor(n / (seg + w))));
+  const outL = [], outR = [];
+  for (let c = 0; c < k; c++) {
+    const mid = Math.round(((c + 0.5) / k) * n);
+    const a = Math.max(0, Math.min(n - seg, mid - Math.round(seg / 2)));
+    const s0 = Math.max(0, a - w), e = Math.min(n, a + seg);
+    const pre = [src[0].slice(s0, e), src[1].slice(s0, e)];
+    const chain = new PreChain(fs, p);
+    runBlocks(pre[0], pre[1], chain);
+    const r = runPost(pre, fs, p, drive);
+    outL.push(r.channels[0].subarray(a - s0)); outR.push(r.channels[1].subarray(a - s0));
+  }
+  const cat = (parts) => { const o = new Float32Array(parts.reduce((t, x) => t + x.length, 0)); let i = 0; for (const x of parts) { o.set(x, i); i += x.length; } return o; };
+  return { channels: [cat(outL), cat(outR)], fs };
+}

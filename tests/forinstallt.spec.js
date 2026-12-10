@@ -60,6 +60,7 @@ test('Snabb-EQ-fliken i EQ 2 finjusterar de åtta banden ovanpå Snabb; brytaren
   await setRange(page.locator('#f-qeq-0'), 3);
   await expect.poll(async () => (await heard(page)).qeq[0]).toBeGreaterThan(4.5); // 2 från Snabb + 3 för hand
   await block(page, 'quick');
+  if (await page.locator('#plock[aria-pressed="true"]').count()) await page.locator('#plock').click(); // fliken låstes när den lämnades
   await page.locator('[data-enable="quick"]').uncheck();
   await expect.poll(async () => (await heard(page)).qeq.every((g) => g === 0)).toBe(true);
 });

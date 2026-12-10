@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { decodeWav } from '../src/dsp/wav.js';
 import { measure } from '../src/dsp/loudness.js';
 import { block, go } from './helpers.js';
-import { wav, loadSong, setRange, meterValue } from './filhelp.js';
+import { wav, loadSong, setRange, meterValue, qt } from './filhelp.js';
 
 test('Fil i samma flöde som Live: block i ljudets ordning, mål, mätare, A/B och export som håller taket', async ({ page }) => {
   test.setTimeout(120000);
@@ -116,6 +116,8 @@ test('referens från Fil: spara original/mastrad, grafen visar glappet och domen
   await page.locator('[data-feq1="ref"]').click();
   await expect(page.getByTestId('fverdict')).toBeVisible();
   await expect(page.locator('.refgap')).toHaveCount(1);
+  await expect(page.getByTestId('refchip')).toHaveCount(1); // chipet visar grön/röd mot referensen
+  await expect(page.getByTestId('refchip')).toContainText(/Grön|avviker|…/);
 });
 
 test('kalibrera mätningen: fil först, sedan visas avvikelsen mot live-analysen', async ({ page }) => {
@@ -134,6 +136,23 @@ test('statusraden visar preset, ändrad/orörd, referens och Match-EQ hela tiden
   const st = page.getByTestId('fstatus');
   await expect(st).toContainText('Preset');
   await expect(st).toContainText('Referens');
+});
+
+test('lås per flik: upplåst tills du ändrar, låses när du byter flik, lås-knappen låser upp', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto('/?sim=1&view=fil');
+  await loadSong(page, 'egen.wav', wav(2));
+  await block(page, 'quick');
+  await expect(page.locator('#plock')).toHaveAttribute('aria-pressed', 'false'); // orörd flik = upplåst
+  await qt(page, 'f-width');
+  await setRange(page.locator('#f-width'), 20);
+  await block(page, 'eq1'); // byter flik → Snabb låses
+  await expect(page.locator('#plock')).toHaveAttribute('aria-pressed', 'false'); // EQ 1 är orörd
+  await block(page, 'quick');
+  await expect(page.locator('#plock')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#spanel')).toHaveClass(/locked/);
+  await page.locator('#plock').click();
+  await expect(page.locator('#spanel')).not.toHaveClass(/locked/);
 });
 
 test('i en vanlig webbläsare öppnas Fil direkt (live kräver Android)', async ({ page }) => {
