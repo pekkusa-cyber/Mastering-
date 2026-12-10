@@ -167,27 +167,27 @@ test('bottenarket finns i alla vyer (Live, Analys, Fil, Mer) med handtag och blo
 // ---- Steg 2: smal topp, EQ-graf i Låt, värdeflagga, fri höjd ----
 const setR = (loc, v) => loc.evaluate((el, val) => { el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); }, String(v));
 
-test('smal topp (?slim=1): bara 🎧 🎚️ och ⋯ i rubriken, resten i menyn, och menyn kör de riktiga åtgärderna', async ({ page }) => {
+test('smal topp (?slim=1): i Fil bara låtmenyn, 🎧 🎚️ och A/B i rubriken, resten i låtmenyn, och menyn kör de riktiga åtgärderna', async ({ page }) => {
   const { wav, loadSong } = await import('./filhelp.js');
   await page.setViewportSize({ width: 411, height: 890 });
   await page.goto('/?sim=1&slim=1&view=fil');
   await loadSong(page, 'x.wav', wav(2));
-  await expect(page.locator('#tools')).toBeVisible();
+  await expect(page.locator('#tools')).toBeHidden(); // i Fil ersätts ⋯ av låtmenyn (A/B står där ⋯ stod)
   for (const sel of ['#settings', '#menu', '[data-help="fil"][aria-label="Hjälp"]', '#f-exportbtn', '#f-preset', '#f-auto', '#f-undo']) await expect(page.locator(sel)).toBeHidden();
   await expect(page.locator('#corr')).toBeAttached(); // 🎧
   await expect(page.locator('#masterlab')).toBeAttached(); // 🎚️
   await expect(page.locator('#f-song')).toBeVisible(); await expect(page.locator('#f-ab')).toBeVisible();
-  await page.locator('#tools').click();
-  await page.locator('#vmenu [data-click="#f-exportbtn"]').click();
+  await page.locator('#f-song').click();
+  await page.locator('dialog.songsheet [data-real="#f-exportbtn"]').click();
   await expect(page.locator('dialog[open]')).toContainText('Exportera');
   await page.keyboard.press('Escape');
-  await page.locator('#tools').click();
-  await page.locator('#vmenu [data-click="#f-preset"]').click();
+  await page.locator('#f-song').click();
+  await page.locator('dialog.songsheet [data-real="#f-preset"]').click();
   await expect(page.locator('dialog[open]')).toContainText('Huvudpreset');
   await page.keyboard.press('Escape');
   // Visa alla knappar: rubriken får tillbaka allt, och valet minns
-  await page.locator('#tools').click();
-  await page.locator('#vmenu [data-act="slim"]').click();
+  await page.locator('#f-song').click();
+  await page.locator('dialog.songsheet [data-real="#vmenu [data-act=slim]"]').click();
   await expect(page.locator('#f-exportbtn')).toBeVisible();
   await expect(page.locator('#settings')).toBeVisible();
 });

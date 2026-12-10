@@ -1185,15 +1185,15 @@ dialog.songsheet .sh-danger { display: block; width: 100%; margin: 14px 0 2px; m
 
 /* Genvägschips under låtraden (Fil): Preset, Hörlurar, Referens, Motor */
 #app.slim .fstatus { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 0 14px 4px; font-size: 11px; white-space: normal; overflow: visible; }
-.fstatus .chip { min-width: 0; padding: 5px 6px; border-radius: 14px; border: 1px solid var(--glass-line, var(--line)); background: var(--glass, rgba(255,255,255,.05)); color: var(--dim, #8a9a95); text-align: center; font: inherit; line-height: 1.2; }
-.fstatus .chip small { display: block; font-size: 10px; opacity: .85; }
-.fstatus .chip b { display: block; font-size: 11.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fstatus .chip.on { color: var(--accent); border-color: var(--accent); }
+:is(.fstatus, .sh-now) .chip { min-width: 0; padding: 5px 6px; border-radius: 14px; border: 1px solid var(--glass-line, var(--line)); background: var(--glass, rgba(255,255,255,.05)); color: var(--dim, #8a9a95); text-align: center; font: inherit; line-height: 1.2; }
+:is(.fstatus, .sh-now) .chip small { display: block; font-size: 10px; opacity: .85; }
+:is(.fstatus, .sh-now) .chip b { display: block; font-size: 11.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.fstatus, .sh-now) .chip.on { color: var(--accent); border-color: var(--accent); }
 .fstatus .chip:disabled { opacity: .5; }
 
-.fstatus .chip.v-ok { color: #5fe3b5; border-color: #3fd3a0; background: rgba(63,211,160,.14); }
-.fstatus .chip.v-lite { color: #f0c04a; border-color: #d9a82e; background: rgba(240,192,74,.12); }
-.fstatus .chip.v-mycket { color: #ff7a72; border-color: #e0524a; background: rgba(224,82,74,.14); }
+:is(.fstatus, .sh-now) .chip.v-ok { color: #5fe3b5; border-color: #3fd3a0; background: rgba(63,211,160,.14); }
+:is(.fstatus, .sh-now) .chip.v-lite { color: #f0c04a; border-color: #d9a82e; background: rgba(240,192,74,.12); }
+:is(.fstatus, .sh-now) .chip.v-mycket { color: #ff7a72; border-color: #e0524a; background: rgba(224,82,74,.14); }
 
 /* Lås per flik: lås-knappen på arket; låst panel släpper bara igenom swipe/scroll och flikbyten */
 .plock { position: absolute; left: 14px; top: 2px; width: 34px; height: 28px; padding: 0; border-radius: 14px; border: 1px solid var(--glass-line, var(--line)); background: var(--glass, rgba(255,255,255,.05)); font-size: 14px; line-height: 1; z-index: 3; }
@@ -1208,3 +1208,25 @@ dialog.songsheet .sh-danger { display: block; width: 100%; margin: 14px 0 2px; m
 #app.slim #fsubbar { flex-wrap: nowrap; align-items: stretch; gap: 6px; }
 #app.slim #fsubbar .abmini { flex: 0 0 auto; align-self: center; }
 #app.slim #fsubbar .fstatus { flex: 1 1 0; min-width: 0; padding: 0; }
+
+/* Fil i smal rubrik: låtmenyn ersätter ⋯ (allt på ett ställe), A/B i rubriken, preset + referensprick under låtnamnet */
+#app.slim #tools.fhide { display: none; }
+#app.slim .hbtns .abmini { height: 40px; align-self: center; }
+#app.slim #fsubbar { display: none; }
+#f-song .songtx { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; text-align: left; line-height: 1.2; }
+#f-song .songsub { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+.rdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--dim); margin: 0 3px 0 1px; vertical-align: 0; }
+.rdot.v-ok { background: #3fd3a0; } .rdot.v-lite { background: #e6c14a; } .rdot.v-mycket { background: #e0524a; }
+dialog.songsheet .sh-now { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+dialog.songsheet .sh-now .chip { text-align: left; padding: 8px 12px; border-radius: 16px; font-size: 13px; }
+dialog.songsheet .sh-now .chip small { font-size: 11px; } dialog.songsheet .sh-now .chip b { font-size: 14px; }
+dialog.songsheet .tiles.four { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+dialog.songsheet .tile.mini { min-height: 0; padding: 9px 2px; align-items: center; text-align: center; gap: 0; border-radius: 14px; }
+dialog.songsheet .tile.mini .ti { font-size: 18px; margin-bottom: 4px; }
+dialog.songsheet .tile.mini b { font-size: 11.5px; font-weight: 600; line-height: 1.2; }
+dialog.songsheet .tile.mini small { display: none; }
+dialog.songsheet .tile.mini.hot { border-color: var(--accent-line); color: var(--accent); }
+dialog.songsheet .sh-views { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 3px; border-radius: 16px; background: var(--glass); border: 1px solid var(--glass-line); }
+dialog.songsheet .sh-views button, dialog.songsheet .sh-foot button { font: inherit; background: none; border: 0; color: var(--dim); padding: 8px 0; border-radius: 12px; font-size: 13px; }
+dialog.songsheet .sh-views button.on { background: var(--accent-soft); color: var(--text); }
+dialog.songsheet .sh-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; margin-top: 8px; }

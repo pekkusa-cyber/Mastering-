@@ -82,21 +82,43 @@ function isModified() {
   const b = baseState();
   return stateKey(F.params, F.enabled) !== stateKey(b.params, b.enabled);
 }
-/** Genvägar under låtraden: Preset, Hörlurar, Referens, Motor – visar läget och öppnar valet med ett tryck. */
-function statusHtml() {
-  const pr = presetOf(F.presetId), ref = currentRef(), m = isModified(), st = ui.status || {};
+/** Referensens läge mot låten: klass (v-ok/v-lite/v-mycket, tom = räknar om), märke och antal avvikande områden. */
+function refState() {
+  const ref = currentRef();
+  if (!ref) return null;
   const matchOn = F.enabled.match !== false && (F.params.matchEq || []).some((b) => Math.abs(b.gain || 0) >= 0.05);
+  if (!ownProfile()) return { ref, matchOn, cls: '', mark: '…', bad: 0 };
+  const c = compareProfiles(ownProfile(), ref.profile), bad = c.regions.filter((r) => r.status !== 'ok').length;
+  const fresh = refFresh(), cls = !fresh ? '' : c.verdict === 'ok' ? ' v-ok' : c.verdict === 'lite' ? ' v-lite' : ' v-mycket';
+  return { ref, matchOn, cls, bad, fresh, mark: !fresh ? '…' : bad ? `! ${bad} avviker` : '✓ Grön' };
+}
+/** Genvägarna Preset, Hörlurar, Referens, Motor – visar läget och öppnar valet med ett tryck. */
+function chipParts() {
+  const pr = presetOf(F.presetId), m = isModified(), st = ui.status || {}, rs = refState();
   const chip = (k, on, ico, label, val, extra = '') => `<button type="button" class="chip${on ? ' on' : ''}" data-chip="${k}"${extra}><small>${ico} ${label}</small><b>${val}</b></button>`;
-  const hp = LiveDsp ? chip('hp', !!st.correction?.on, '🎧', 'Hörlurar', `${esc(headphoneName())}${st.correction?.on ? '' : ' · av'}`) : '';
-  const motor = LiveDsp ? chip('motor', !st.bypass, '⚡', 'Motor', st.bypass ? 'Av' : 'På', ui.filePlaying ? ' disabled' : '') : '';
-  let refChip = chip('ref', false, '📎', 'Referens', 'av');
-  if (ref && ownProfile()) {
-    const c = compareProfiles(ownProfile(), ref.profile), bad = c.regions.filter((r) => r.status !== 'ok').length;
-    const fresh = refFresh(), cls = !fresh ? '' : c.verdict === 'ok' ? ' v-ok' : c.verdict === 'lite' ? ' v-lite' : ' v-mycket';
-    const mark = !fresh ? '…' : bad ? `! ${bad} avviker` : '✓ Grön';
-    refChip = `<button type="button" class="chip on${cls}" data-chip="ref" data-testid="refchip"><small>📎 Referens ${esc(ref.name)}${matchOn ? ' · match' : ''}</small><b>${mark}</b></button>`;
+  return {
+    preset: chip('preset', !!pr, '🎛', 'Preset', `${esc(pr?.name || 'ingen')}${pr && m ? ' · ändrad' : ''}`),
+    hp: LiveDsp ? chip('hp', !!st.correction?.on, '🎧', 'Hörlurar', `${esc(headphoneName())}${st.correction?.on ? '' : ' · av'}`) : '',
+    ref: rs ? `<button type="button" class="chip on${rs.cls}" data-chip="ref" data-testid="refchip"><small>📎 Referens ${esc(rs.ref.name)}${rs.matchOn ? ' · match' : ''}</small><b>${rs.mark}</b></button>` : chip('ref', false, '📎', 'Referens', 'av'),
+    motor: LiveDsp ? chip('motor', !st.bypass, '⚡', 'Motor', st.bypass ? 'Av' : 'På', ui.filePlaying ? ' disabled' : '') : '',
+  };
+}
+function statusHtml() { const c = chipParts(); return `${c.preset}${c.hp}${c.ref}${c.motor}`; }
+/** Raden under låtnamnet i smal rubrik: preset och referensens prick (grön/gul/röd). */
+function songSub() {
+  const pr = presetOf(F.presetId), rs = refState();
+  const ref = rs ? ` · <i class="rdot${rs.cls}" aria-hidden="true"></i>${esc(rs.ref.name)}: ${!rs.fresh ? '…' : rs.bad ? `${rs.bad} avviker` : 'grön'}` : '';
+  return `🎛 ${esc(pr?.name || 'ingen preset')}${pr && isModified() ? ' · ändrad' : ''}${ref}`;
+}
+/** Tryck på en genväg (i statusraden eller i låtmenyn). */
+async function chipAct(k) {
+  if (k === 'preset') document.getElementById('f-preset')?.click();
+  else if (k === 'hp') { pickHeadphones(); setTimeout(syncModified, 800); }
+  else if (k === 'motor') { document.getElementById('masterlab')?.click(); setTimeout(syncModified, 500); }
+  else if (k === 'ref') {
+    const v = await openPicker({ title: 'Välj referens', value: ui.refId, groups: refGroups() });
+    if (v !== null) { await selectRef(v); F.refMsg = ''; app.render(); if (refAutoOn() && !refFresh()) scheduleRefRender(150); }
   }
-  return `${chip('preset', !!pr, '🎛', 'Preset', `${esc(pr?.name || 'ingen')}${pr && m ? ' · ändrad' : ''}`)}${hp}${refChip}${motor}`;
 }
 /** Uppdaterar märket "ändrad" och ↺-knappen utan att rita om sidan (körs vid varje ändring). */
 function syncModified() {
@@ -107,6 +129,7 @@ function syncModified() {
     if (m && !c) { c = document.createElement('small'); c.className = 'chg'; c.id = 'f-chg'; c.textContent = 'ändrad'; (pill.querySelector('.pv') || pill).after(c); } else if (!m && c) c.remove();
   }
   const st = document.getElementById('f-status'); if (st) st.innerHTML = statusHtml();
+  const sub = document.getElementById('f-songsub'); if (sub) sub.innerHTML = songSub();
   const r = document.getElementById('f-restore'); if (r) { r.disabled = !m; r.hidden = !m; }
   const hb = document.getElementById('f-hear');
   if (hb) { hb.hidden = !m; hb.disabled = !m; const on = m && !!F.hearBase; hb.setAttribute('aria-pressed', String(on)); hb.classList.toggle('on', on); hb.textContent = on ? 'Förinställt' : 'Mina ändringar'; }
@@ -814,17 +837,22 @@ function filTop() {
       </div></section></div>`;
 }
 
-/** Låt-knappen. I smal rubrik ligger den i rubrikraden (main.js header()), annars i subbar(). */
+/** Låt-knappen. I smal rubrik ligger den i rubrikraden (main.js header()) med preset och referens på en rad under namnet, annars i subbar(). */
 export function songPill() {
-  return `<button class="pp" id="f-song" aria-label="Låt">🎵<b class="pv trunc">${esc(F.input ? F.name.replace(/\.[a-z0-9]+$/i, '') : 'Välj låt')}</b>${F.input ? `<small id="f-saved" title="Sparad på telefonen">${F.saved ? '✓' : ''}</small>` : ''}▾</button>`;
+  const name = `<b class="pv trunc">${esc(F.input ? F.name.replace(/\.[a-z0-9]+$/i, '') : 'Välj låt')}</b>`;
+  const sub = ui.slim && F.input ? `<span class="songtx">${name}<small class="songsub" id="f-songsub" data-testid="songsub">${songSub()}</small></span>` : name;
+  return `<button class="pp" id="f-song" aria-label="Låt">🎵${sub}${F.input ? `<small id="f-saved" title="Sparad på telefonen">${F.saved ? '✓' : ''}</small>` : ''}▾</button>`;
+}
+/** A/B-knappen. I smal rubrik ligger den i rubrikraden i stället för ⋯ (main.js header()). */
+export function abBtn() {
+  return `<button class="abmini ${F.ab === 'master' ? 'on' : ''}" id="f-ab" aria-pressed="${F.ab === 'master'}" aria-label="A Original / B Mastrad" ${F.input ? '' : 'disabled'}><span class="o">A</span><span class="m">B</span></button>`;
 }
 function subbar() {
   const slim = !!ui.slim;
   const status = `<div class="fstatus" id="f-status" data-testid="fstatus">${statusHtml()}</div>`;
   return `<div class="subbar" id="fsubbar">
     ${slim ? '' : songPill()}
-    <button class="abmini ${F.ab === 'master' ? 'on' : ''}" id="f-ab" aria-pressed="${F.ab === 'master'}" aria-label="A Original / B Mastrad" ${F.input ? '' : 'disabled'}><span class="o">A</span><span class="m">B</span></button>
-    ${slim ? status : ''}
+    ${slim ? '' : abBtn()}
     <button class="rb sm" id="f-undo" aria-label="↶ Ångra i Fil" ${F.undo.length ? '' : 'disabled'}>↶</button>
     <button class="btn small primary" id="f-exportbtn" ${F.input ? '' : 'disabled'}>⤓ Export</button>
   </div>
@@ -1184,26 +1212,52 @@ function autoResult() {
   d.querySelector('#f-auto-export').onclick = () => { d.close(); exportSheet(); };
 }
 
+/** Låtmenyn: allt på ett ställe – Nu (preset, referens), låten, Gör, Mastra, Inställning, Gå till och Mer.
+ *  Knappar som redan finns i sidan (dolda i smal rubrik) eller i vymenyn trycks härifrån via data-real, så logiken är densamma. */
 function songSheet() {
   const off = F.input ? '' : 'disabled';
   const tile = (attrs, ic, t, sub, cls = '') => `<button class="tile ${cls}" ${attrs}><span class="ti" aria-hidden="true">${ic}</span><b>${t}</b><small>${sub}</small></button>`;
-  const d = sheet(`<h2 class="sh-title">${esc(F.input ? F.name.replace(/\.[^.]+$/, '') : 'Ingen låt')}</h2>
+  const usable = (sel) => { const b = document.querySelector(sel); return !!b && !b.disabled && !b.hidden; };
+  const mini = (sel, ic, t, cls = '') => `<button class="tile mini ${cls}" data-real="${sel}" ${usable(sel) ? '' : 'disabled'}><span class="ti" aria-hidden="true">${ic}</span><b>${t}</b></button>`;
+  const c = chipParts();
+  const views = [['live', '◉', 'Live'], ['analys', '▤', 'Analys'], ['fil', '♫', 'Fil'], ['mer', '⋯', 'Mer']]
+    .map(([id, ic, t]) => `<button class="${id === 'fil' ? 'on' : ''}" data-real="#vmenu [data-view=${id}]">${ic} ${t}</button>`).join('');
+  const foot = [
+    LiveDsp ? '<button data-real="#settings">⚙ Inställningar</button>' : '',
+    '<button data-real=".hbtns [data-help=fil]">ⓘ Hjälp</button>',
+    '<button data-real="#vmenu [data-help=guide]">▣ Guide</button>',
+    document.querySelector('#vmenu [data-act=autoh]') ? '<button data-real="#vmenu [data-act=autoh]">↕ Auto-höjd</button>' : '',
+    `<button data-real="#vmenu [data-act=slim]" aria-checked="${!!ui.slim}">${ui.slim ? '☑' : '☐'} Smal rubrik</button>`,
+  ].join('');
+  const d = sheet(`${F.input ? `<div class="sh-h">Nu</div><div class="sh-now" data-testid="shnow">${c.preset}${c.ref}</div>` : ''}
+    <h2 class="sh-title">${esc(F.input ? F.name.replace(/\.[^.]+$/, '') : 'Ingen låt')}</h2>
     ${F.input ? `<p class="sh-meta" data-testid="fname">${esc(F.name)} · ${mmss(F.input.channels[0].length / F.input.fs)} · ${F.saved ? 'sparad på telefonen ✓' : 'inte sparad'}</p>` : ''}
     <label class="tile wide file swap"><span class="ti" aria-hidden="true">⇄</span><b>${F.input ? 'Byt låt' : 'Välj låt (MP3/WAV)'}</b><input type="file" id="f-file2" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg" hidden></label>
+    <div class="sh-h">Gör</div>
+    <div class="tiles four">
+      ${mini('#f-exportbtn', '⤓', 'Exportera', 'hot')}${mini('#f-preset', '🎛', 'Huvud­preset')}${mini('#f-auto', '✦', 'Auto')}${mini('#f-undo', '↶', 'Ångra')}
+    </div>
     <div class="sh-h">Mastra</div>
-    <div class="tiles">
-      ${tile('data-fmode="assist"', '🪄', 'Assistent', 'mastra i 5 steg')}
-      ${tile(`data-fmode="compare" ${off}`, '⚖', 'Jämför', 'versioner, blindtest')}
-      ${tile('data-fmode="album"', '💿', 'Album', 'flera låtar')}
-      ${tile(`id="f-fresh2" ${off}`, '↺', 'Börja om', 'orörd låt')}
+    <div class="tiles four">
+      ${tile('data-fmode="assist"', '🪄', 'Assistent', 'mastra i 5 steg', 'mini')}
+      ${tile(`data-fmode="compare" ${off}`, '⚖', 'Jämför', 'versioner, blindtest', 'mini')}
+      ${tile('data-fmode="album"', '💿', 'Album', 'flera låtar', 'mini')}
+      ${tile(`id="f-fresh2" ${off}`, '↺', 'Börja om', 'orörd låt', 'mini')}
     </div>
     <div class="sh-h">Inställningar</div>
-    <div class="tiles">
-      <label class="tile file ${F.input ? '' : 'disabled'}" id="f-import-lbl"><span class="ti" aria-hidden="true">⤒</span><b>Importera</b><small>en eller flera filer</small><input type="file" id="f-import" accept=".json,application/json" multiple hidden ${off}></label>
-      ${tile(`id="f-export-set" ${off}`, '⤓', 'Spara', 'i Mina eller som fil')}
+    <div class="tiles four">
+      <label class="tile mini file ${F.input ? '' : 'disabled'}" id="f-import-lbl"><span class="ti" aria-hidden="true">⤒</span><b>Importera</b><input type="file" id="f-import" accept=".json,application/json" multiple hidden ${off}></label>
+      <button class="tile mini" id="f-export-set" ${off}><span class="ti" aria-hidden="true">⤓</span><b>Spara</b></button>
+      ${mini('#f-restore', '↺', 'Återställ ändr.')}
+      ${LiveDsp ? '<button class="tile mini" data-chip="hp"><span class="ti" aria-hidden="true">🎧</span><b>Hörlurar</b></button>' : ''}
     </div>
+    <div class="sh-h">Gå till</div>
+    <div class="sh-views">${views}</div>
+    <div class="sh-foot">${foot}</div>
     ${F.input ? '<button class="sh-danger" id="f-forget">Glöm låten</button>' : ''}
     <p class="hint small" data-testid="impmsg"></p>`, { cls: 'songsheet' });
+  d.querySelectorAll('[data-real]').forEach((b) => { b.onclick = () => { d.close(); document.querySelector(b.dataset.real)?.click(); }; });
+  d.querySelectorAll('[data-chip]').forEach((b) => { b.onclick = () => { d.close(); chipAct(b.dataset.chip); }; });
   d.querySelector('#f-file2').onchange = (e) => { const f = e.target.files?.[0]; d.close(); if (f) openSong(f); };
   d.querySelectorAll('[data-fmode]').forEach((b) => { b.onclick = () => { d.close(); F.mode = b.dataset.fmode; F.assistStep = F.input ? 2 : 1; if (F.mode === 'compare') F.compare = { on: null }; app.render(); }; });
   d.querySelector('#f-fresh2').onclick = () => { d.close(); freshStart(); };
@@ -1456,16 +1510,7 @@ export function bindFil(root) {
   (root.querySelector('#f-all-on') || {}).onclick = () => { pushUndo(); F.enabled = {}; app.render(); paramsChanged(); };
   // Raden: låt, A/B, ångra, export
   (root.querySelector('#f-song') || {}).onclick = songSheet;
-  (root.querySelector('#f-status') || {}).onclick = async (e) => {
-    const k = e.target.closest('[data-chip]')?.dataset.chip;
-    if (k === 'preset') document.getElementById('f-preset')?.click();
-    else if (k === 'hp') { pickHeadphones(); setTimeout(syncModified, 800); }
-    else if (k === 'motor') { document.getElementById('masterlab')?.click(); setTimeout(syncModified, 500); }
-    else if (k === 'ref') {
-      const v = await openPicker({ title: 'Välj referens', value: ui.refId, groups: refGroups() });
-      if (v !== null) { await selectRef(v); F.refMsg = ''; app.render(); if (refAutoOn() && !refFresh()) scheduleRefRender(150); }
-    }
-  };
+  (root.querySelector('#f-status') || {}).onclick = (e) => { const k = e.target.closest('[data-chip]')?.dataset.chip; if (k) chipAct(k); };
   const ab = root.querySelector('#f-ab');
   const toB = root.querySelector('#f-to-b');
   if (toB && ab) toB.onclick = () => { if (F.ab !== 'master') ab.click(); };

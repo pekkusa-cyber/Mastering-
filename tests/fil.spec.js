@@ -162,17 +162,31 @@ test('i en vanlig webbläsare öppnas Fil direkt (live kräver Android)', async 
   await expect(page.getByText('finns bara i Android-appen')).toBeVisible();
 });
 
-test('genvägschips i smal rubrik: Preset och Referens öppnar sina val, ⋯ har Nu-avsnitt', async ({ page }) => {
+test('smal rubrik i Fil: låtmenyn har allt (Nu, Gör, Gå till), A/B i stället för ⋯, preset och referensprick under låtnamnet', async ({ page }) => {
   test.setTimeout(120000);
+  await page.setViewportSize({ width: 411, height: 890 });
   await page.goto('/?sim=1&slim=1&view=fil');
   await loadSong(page, 'egen.wav', wav(3));
-  await page.locator('[data-chip="preset"]').click();
+  await expect(page.locator('#tools')).toBeHidden();
+  await expect(page.locator('header .hbtns #f-ab')).toBeVisible();
+  await expect(page.getByTestId('songsub')).toContainText('🎛');
+  await page.locator('#f-song').click();
+  const sh = page.locator('dialog.songsheet');
+  await expect(sh.getByTestId('shnow')).toContainText('Preset');
+  await sh.locator('[data-chip="preset"]').click();
   await expect(page.getByRole('listbox')).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.locator('[data-chip="ref"]').click();
+  await page.locator('#f-song').click();
+  await sh.locator('[data-chip="ref"]').click();
   await expect(page.getByRole('listbox')).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.locator('#tools').click();
-  await expect(page.locator('#vmenu')).toContainText('Nu');
-  await expect(page.locator('#vmenu')).toContainText('Motor');
+  // Gör: de riktiga knapparna trycks
+  await page.locator('#f-song').click();
+  await sh.locator('[data-real="#f-exportbtn"]').click();
+  await expect(page.locator('dialog[open]')).toContainText('Exportera');
+  await page.keyboard.press('Escape');
+  // Gå till: byter vy
+  await page.locator('#f-song').click();
+  await sh.locator('[data-real="#vmenu [data-view=mer]"]').click();
+  await expect(page.locator('#f-song')).toHaveCount(0);
 });
