@@ -31,3 +31,16 @@ test('bakåt stänger ark, meny, uppdraget ark och läge – sedan till Live', a
   await expect(page.locator('header h1')).toHaveText('Masterlab');
   expect(await back(page)).toBe('app');
 });
+
+test('bakåt och tryck utanför stänger panelens ⋯-meny (smal rubrik)', async ({ page }) => {
+  await page.setViewportSize({ width: 411, height: 890 });
+  await page.goto('/?sim=1&slim=1');
+  await page.locator('[data-block="comp"]').click();
+  await page.locator('#pmore').click();
+  await expect(page.locator('#spanel .pmore')).toBeVisible();
+  expect(await page.evaluate(() => window.__back())).toBe('menu');
+  await expect(page.locator('#spanel .pmore')).toBeHidden();
+  await page.locator('#pmore').click();
+  await page.mouse.click(200, 160); // i grafen
+  await expect(page.locator('#spanel .pmore')).toBeHidden();
+});

@@ -26,6 +26,12 @@ for (const [w, h] of [[360, 780], [412, 890]]) {
     const all = [];
     (await page.evaluate(AUDIT)).forEach((m) => all.push(`${w} live/rubrik: ${m}`));
     for (const b of LIVE) { await block(page, b); await auditTabs(page, `${w} live/${b}`, all); }
+    for (const [v, bs] of [['analys', ['analysera', 'resultat', 'referenser']], ['mer', ['perm', 'debug', 'app']]]) {
+      await page.locator('#l-menu').click();
+      await page.locator(`dialog.livesheet [data-real="#vmenu [data-view=${v}]"]`).click();
+      for (const b of bs) { await block(page, b); await page.waitForTimeout(120); (await page.evaluate(AUDIT)).forEach((m) => all.push(`${w} ${v}/${b}: ${m}`)); }
+      await page.locator('#tools').click(); await page.locator('#vmenu [data-view="live"]').click();
+    }
     await page.locator('#l-menu').click();
     await page.locator('dialog.livesheet [data-real="#vmenu [data-view=fil]"]').click();
     await page.addStyleTag({ content: font });

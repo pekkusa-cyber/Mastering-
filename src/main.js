@@ -151,6 +151,8 @@ function onBack() {
   if (dl) { dl.close(); return 'dialog'; }
   const vm = document.getElementById('vmenu');
   if (vm && !vm.hidden) { vm.hidden = true; return 'menu'; }
+  const pm = document.querySelector('#spanel .pmore');
+  if (pm && !pm.hidden) { pm.hidden = true; document.getElementById('pmore')?.setAttribute('aria-expanded', 'false'); return 'menu'; }
   if (ui.sheet === 'full') { setSheet('half'); render(); return 'sheet'; }
   if (ui.view === 'fil' && ui.file?.mode && ui.file.mode !== 'blocks') { const x = document.getElementById('f-mode-exit'); if (x) { x.click(); return 'mode'; } }
   if (ui.view !== 'live' && LiveDsp) { goView('live'); return 'view'; }
@@ -340,6 +342,8 @@ app.renderPart = renderPart;
 document.addEventListener('click', (e) => {
   const vm = document.getElementById('vmenu');
   if (vm && !vm.hidden && !e.target.closest('#vmenu')) { vm.hidden = true; document.getElementById('menu')?.setAttribute('aria-expanded', 'false'); }
+  const pm = document.querySelector('#spanel .pmore');
+  if (pm && !pm.hidden && !e.target.closest('.pmore, #pmore')) { pm.hidden = true; document.getElementById('pmore')?.setAttribute('aria-expanded', 'false'); }
 }, true);
 
 // Klick på ⓘ (förklaring av ett reglage/sektion) och på vyns hjälp
