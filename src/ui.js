@@ -190,6 +190,8 @@ export function ask({ title, value = null, okText = 'OK', text = '', cancelText 
       d.remove();
       resolve(ok ? (value !== null ? v : true) : null);
     });
+    // Enter i fältet = OK (formulärets första knapp är Avbryt)
+    d.querySelector('input')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); d.close('ok'); } });
     d.showModal();
     d.querySelector('input')?.select();
   });
@@ -243,7 +245,9 @@ export async function saveFile(name, data, mime, { isNative, Filesystem, Directo
   let res;
   try { res = await write(Directory.Documents, `Masterlab/${name}`); } catch { res = await write(Directory.Cache, name); }
   const uri = res?.uri || (await Filesystem.getUri({ path: name, directory: Directory.Cache })).uri;
-  try { await Share.share({ title: name, files: [uri], dialogTitle: 'Spara eller skicka' }); } catch { /* användaren stängde */ }
+  try { await Share.share({ title: name, files: [uri], dialogTitle: 'Spara eller skicka' }); } catch (e) {
+    if (!/cancel|avbr/i.test(String(e?.message || e?.code || ''))) throw e; // användaren stängde = inget fel
+  }
   return 'shared';
 }
 
@@ -294,7 +298,7 @@ export function bindFolderRow(d, idp, onChange, onError = () => {}) {
   const pick = d.querySelector(`#${idp}-pick`);
   if (pick) pick.onclick = async () => { try { if (await pickExportFolder()) onChange(); } catch (e) { onError(`Kunde inte öppna mappväljaren: ${e.message}`); } };
   const clr = d.querySelector(`#${idp}-clear`);
-  if (clr) clr.onclick = async () => { await clearExportFolder(); onChange(); };
+  if (clr) clr.onclick = async () => { try { await clearExportFolder(); onChange(); } catch (e) { onError(`Kunde inte ta bort mappen: ${e.message}`); } };
 }
 
 /**
@@ -316,7 +320,10 @@ export function saveAs({ title, name, ext = 'json', mime = 'application/json', d
       const msg = d.querySelector('#sa-msg'), input = d.querySelector('#sa-name');
       input.oninput = () => { typed = input.value; };
       bindFolderRow(d, 'sa', () => { d.dataset.redraw = '1'; d.close(); draw(); }, (t) => { msg.textContent = t; });
+      let busy = false;
       const go = async (share) => {
+        if (busy) return; // ett dubbeltryck sparar inte två gånger samtidigt
+        busy = true;
         const fname = cleanFileName(input.value, ext) || cleanFileName(name, ext) || `fil.${ext}`;
         msg.textContent = 'Sparar…';
         try {
@@ -325,6 +332,7 @@ export function saveAs({ title, name, ext = 'json', mime = 'application/json', d
           result = { name: ls?.name || fname, how, folder: ls?.folder || '' };
           msg.textContent = how === 'folder' ? `Sparad som "${result.name}" i ${result.folder}.` : how === 'shared' ? `Sparad som "${result.name}" – välj var den ska delas.` : `Nedladdad: ${result.name}`;
         } catch (e) { msg.textContent = `Misslyckades: ${e.message}`; }
+        busy = false;
       };
       d.querySelector('#sa-save').onclick = () => go(false);
       const sh = d.querySelector('#sa-share');

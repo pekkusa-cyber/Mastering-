@@ -104,3 +104,18 @@ test('referenser: flera filer kan importeras samtidigt', async ({ page }) => {
   await expect(page.locator('#refs')).toContainText('Ref X');
   await expect(page.locator('#refs')).toContainText('Ref Y');
 });
+
+test('referenser: flera i samma fil får egna id (ta bort en tar bara bort den) och Enter i Döp om sparar', async ({ page }) => {
+  await page.goto('/?sim=1&mic=1&view=analys');
+  const bands = Array.from({ length: 24 }, (_, i) => -20 - i * 0.5);
+  const refs = ['R1', 'R2', 'R3'].map((name) => ({ name, profile: { bands, level: -16, crest: 9 } }));
+  await block(page, 'referenser');
+  await page.locator('#ref-import').setInputFiles({ name: 'tre.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'masterlab', kind: 'referenser', version: 1, refs })) });
+  await expect(page.locator('#refmsg')).toContainText('3 referenser importerade');
+  const ids = await page.locator('[data-ref-del]').evaluateAll((els) => els.map((e) => e.dataset.refDel));
+  expect(new Set(ids).size).toBe(ids.length);
+  await page.locator('[data-ref-ren]').first().click();
+  await page.locator('dialog.ask input').fill('Nytt namn');
+  await page.locator('dialog.ask input').press('Enter');
+  await expect(page.locator('#refs')).toContainText('Nytt namn');
+});

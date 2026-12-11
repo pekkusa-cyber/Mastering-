@@ -10,11 +10,12 @@ export async function loadRefs() {
 
 const persist = () => Promise.all([save('refs', ui.refs), save('refId', ui.refId)]);
 
+let refSeq = 0;
 export async function addRef(name, profile) {
   const base = String(name || '').trim() || 'Referens';
   let n = base, k = 2;
   while (ui.refs.some((r) => r.name === n)) n = `${base} (${k++})`;
-  const ref = { id: `r-${Date.now().toString(36)}`, name: n, profile, created: new Date().toISOString() };
+  const ref = { id: `r-${Date.now().toString(36)}-${(++refSeq).toString(36)}${Math.random().toString(36).slice(2, 5)}`, name: n, profile, created: new Date().toISOString() };
   ui.refs = [...ui.refs, ref];
   ui.refId = ref.id;
   await persist();

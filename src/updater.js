@@ -54,7 +54,8 @@ async function manifest() {
  * påverkas inte). Svarar { kind: 'bundle'|'apk'|null, manifest }.
  */
 export async function check() {
-  if (!native || busy) return { kind: null };
+  if (!native) return { kind: null };
+  if (busy) return { kind: null, busy: true };
   busy = true;
   try {
     const m = await manifest();

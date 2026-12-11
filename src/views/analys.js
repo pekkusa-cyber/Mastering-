@@ -193,6 +193,15 @@ const bindGoto = (el) => {
   };
 };
 
+/** Avslutar en pågående Åtgärda (förslagen hör till förra analysen): tillbaka till inställningen från före. */
+function dropFix() {
+  if (!ui.fix) return;
+  const back = ui.fix.active !== 'before';
+  if (back) Object.assign(ui, structuredClone(ui.fix.backup));
+  ui.fix = null;
+  if (back) changed({ now: true });
+}
+
 export function bindAnalys(root) {
   renderSpectrum(root);
   const res = ui.analysis;
@@ -206,6 +215,7 @@ export function bindAnalys(root) {
   for (const id of ['refsel', 'refsel2']) bindPicker(root, id, () => ({ title: 'Välj referens', value: ui.refId, groups: refGroups() }), async (v) => { await selectRef(v); app.render(); });
   const start = root.querySelector('#an-start');
   if (start) start.onclick = async () => {
+    dropFix();
     try { ui.status = await LiveDsp.startAnalysis(); ui.analysis = null; ui.analysisMsg = ''; } catch (e) { ui.analysisMsg = e.message; ui.analysis = null; }
     app.render();
   };
@@ -214,32 +224,37 @@ export function bindAnalys(root) {
     try {
       const { raw } = await LiveDsp.stopAnalysis();
       const profile = finishProfile(raw);
+      dropFix();
       ui.analysis = { profile };
       ui.blocks = { ...ui.blocks, analys: 'resultat' };
       ui.analysisMsg = profile.seconds < 20 ? 'Kort analys – minst en hel refräng (helst hela låten) ger säkrare resultat.' : '';
     } catch (e) { ui.analysisMsg = e.message; }
-    ui.status = await LiveDsp.getStatus();
+    try { ui.status = await LiveDsp.getStatus(); } catch { /* status uppdateras ändå av nästa händelse */ }
     app.render();
   };
   const sr = root.querySelector('#an-saveref');
   if (sr) sr.onclick = async () => {
     const name = await ask({ title: 'Spara som referens', value: 'Referens', okText: 'Spara' });
     if (name === null) return;
-    await addRef(name, ui.analysis.profile);
-    ui.analysisMsg = `Sparad som referens "${name.trim() || 'Referens'}".`;
+    const saved = await addRef(name, ui.analysis.profile);
+    ui.analysisMsg = `Sparad som referens "${saved.name}".`;
     app.render();
   };
   const fx = root.querySelector('#an-fix');
   if (fx) fx.onclick = async () => {
     const ref = currentRef();
+    if (!ref || !ui.analysis) return;
     ui.fix = {
+      refName: ref.name,
       variants: fixVariants(ui.analysis.profile, ref.profile, effective()),
       active: 'before',
       backup: { presetId: ui.presetId, base: structuredClone(ui.base), macros: { ...ui.macros }, enabled: { ...ui.enabled } },
     };
     // Förslagen ska höras: Masterlab på och Mastrad
-    if (ui.status?.bypass && !ui.filePlaying) ui.status = await LiveDsp.setBypass({ on: false });
-    if (!ui.status?.on) ui.status = await LiveDsp.setOn({ on: true });
+    try {
+      if (ui.status?.bypass && !ui.filePlaying) ui.status = await LiveDsp.setBypass({ on: false });
+      if (!ui.status?.on) ui.status = await LiveDsp.setOn({ on: true });
+    } catch (e) { ui.analysisMsg = `Kunde inte slå på Masterlab: ${e.message}`; }
     app.render();
   };
   root.querySelectorAll('[data-fix]').forEach((b) => {
@@ -258,7 +273,7 @@ export function bindAnalys(root) {
   const keep = root.querySelector('#fix-keep');
   if (keep) keep.onclick = async () => {
     const v = ui.fix.variants.find((x) => x.id === ui.fix.active);
-    const r = savePreset(ui.userPresets, `Åtgärd ${v.id}: ${currentRef().name}`, v.params);
+    const r = savePreset(ui.userPresets, `Åtgärd ${v.id}: ${ui.fix.refName || currentRef()?.name || 'referens'}`, v.params);
     ui.userPresets = r.presets;
     await save('presets', ui.userPresets);
     Object.assign(ui, { presetId: r.preset.id, base: structuredClone(r.preset.params), macros: noMacros(), enabled: allEnabled(), fix: null });

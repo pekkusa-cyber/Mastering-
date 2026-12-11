@@ -117,12 +117,17 @@ export async function refreshPerms() {
   ui.canInstall = isSim ? !!ui.perms.install : await updater.canInstall();
 }
 
+/** Behörigheterna läses om; ett fel där ska inte stoppa omritningen. */
+async function safePerms() { try { await refreshPerms(); } catch (e) { ui.msg ||= e.message; } }
+
 export function bindDebug(root) {
   const rep = root.querySelector('#report');
   if (!rep) return;
-  rep.onclick = async () => { await LiveDsp.copyReport(); root.querySelector('#copied').hidden = false; };
+  rep.onclick = async () => {
+    try { await LiveDsp.copyReport(); const c = document.querySelector('#copied'); if (c) c.hidden = false; } catch (e) { ui.msg = `Kunde inte kopiera: ${e.message}`; app.render(); }
+  };
   (root.querySelector('#motor') || {}).onclick = async () => {
-    ui.status = await (ui.status?.running ? LiveDsp.stop() : LiveDsp.start());
+    try { ui.status = await (ui.status?.running ? LiveDsp.stop() : LiveDsp.start()); } catch (e) { ui.msg = e.message; }
     app.render();
   };
 }
@@ -130,27 +135,30 @@ export function bindDebug(root) {
 export function bindMer(root) {
   root.querySelectorAll('[data-req]').forEach((b) => {
     b.onclick = async () => {
+      ui.msg = '';
       try { await LiveDsp.requestPermission({ name: b.dataset.req }); } catch (e) { ui.msg = e.message; }
-      await refreshPerms();
+      await safePerms();
       app.render();
     };
   });
   const gl = root.querySelector('#global');
   if (gl) gl.onchange = async (e) => {
-    ui.status = await LiveDsp.setGlobal({ on: e.target.checked });
-    await refreshPerms();
-    app.render();
+    ui.msg = '';
+    try { ui.status = await LiveDsp.setGlobal({ on: e.target.checked }); } catch (err) { ui.msg = err.message; }
+    await safePerms();
+    app.render(); // ritar om brytaren efter det verkliga läget
   };
   const ai = root.querySelector('#allowInstall');
   if (ai) ai.onclick = async () => {
+    ui.msg = '';
     try { await (isSim ? LiveDsp.requestPermission({ name: 'install' }) : updater.openInstallSettings()); } catch (e) { ui.msg = e.message; }
-    await refreshPerms();
+    await safePerms();
     app.render();
   };
   const g = root.querySelector('#shizuku-grant');
   if (g) g.onclick = async () => {
     try { await LiveDsp.grantDumpWithShizuku(); ui.msg = 'Sessionsdetekteringen är beviljad.'; } catch (e) { ui.msg = e.message; }
-    await refreshPerms();
+    await safePerms();
     app.render();
   };
   const cc = root.querySelector('#copycmd');
@@ -159,9 +167,10 @@ export function bindMer(root) {
   if (cu) cu.onclick = async () => {
     ui.updateMsg = 'Söker…';
     app.render();
-    const r = await updater.check(); // en ny webbdel laddar om skärmen direkt
+    let r;
+    try { r = await updater.check(); } catch (e) { r = { error: e.message }; } // en ny webbdel laddar om skärmen direkt
     ui.update = r.kind === 'apk' ? r : null;
-    ui.updateMsg = r.error ? `Kunde inte söka: ${r.error}` : r.kind ? '' : 'Du har senaste versionen.';
+    ui.updateMsg = r.error ? `Kunde inte söka: ${r.error}` : r.busy ? 'Söker redan…' : r.kind ? '' : 'Du har senaste versionen.';
     app.render();
   };
   bindDebug(root);
