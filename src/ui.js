@@ -400,8 +400,8 @@ export function split({ view, top, blocks, active, panel, topCls = '' }) {
     <div class="stop ${topCls}" id="stop">${top}</div>
     <div class="sheet2" id="sheet">
       <button type="button" class="grab" id="grab" aria-label="Panelens höjd: dra uppåt eller nedåt, eller tryck för att växla"><i></i></button>
-      <div class="blocks" role="tablist">${blocks.map((b) => `<button type="button" role="tab" data-block="${esc(b.id)}" class="blk${b.id === active ? ' on' : ''}" aria-selected="${b.id === active}">
-        <span class="bic" aria-hidden="true">${BLOCK_ICON[b.id] || '•'}${b.dot === undefined ? '' : `<i class="dot${b.dot ? '' : ' no'}"></i>`}</span><b>${esc(b.label)}</b>${b.sub ? `<small>${esc(b.sub)}</small>` : ''}</button>`).join('')}</div>
+      <div class="brow"><span class="bslot l"></span><div class="blocks" role="tablist">${blocks.map((b) => `<button type="button" role="tab" data-block="${esc(b.id)}" class="blk${b.id === active ? ' on' : ''}" aria-selected="${b.id === active}">
+        <span class="bic" aria-hidden="true">${BLOCK_ICON[b.id] || '•'}${b.dot === undefined ? '' : `<i class="dot${b.dot ? '' : ' no'}"></i>`}</span><b>${esc(b.label)}</b>${b.sub ? `<small>${esc(b.sub)}</small>` : ''}</button>`).join('')}</div><span class="bslot r"></span></div>
       <div class="spanel" id="spanel">${panel}</div>
     </div>
   </div>`;

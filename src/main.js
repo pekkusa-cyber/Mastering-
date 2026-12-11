@@ -128,6 +128,7 @@ function bind() {
   panelLock();
   if (!LiveDsp && ui.view !== 'fil') return;
   ({ live: bindLive, analys: bindAnalys, fil: bindFil, mer: bindMer })[ui.view](root);
+  panelCompact(); // efter vyns koppling: knapparna flyttas med sina händelser
 }
 
 function goView(v) {
@@ -175,11 +176,45 @@ function panelLock() {
   ui.lastKey = key;
   const locked = ui.locks.has(key);
   pan.classList.toggle('locked', locked);
-  sh.insertAdjacentHTML('beforeend', `<button type="button" class="plock${locked ? ' on' : ''}" id="plock" aria-pressed="${locked}" aria-label="${locked ? 'Reglagen är låsta – tryck för att låsa upp' : 'Reglagen är upplåsta – tryck för att låsa'}">${locked ? '🔒' : '🔓'}</button>`);
+  (sh.querySelector('.bslot.l') || sh).insertAdjacentHTML('beforeend', `<button type="button" class="plock${locked ? ' on' : ''}" id="plock" aria-pressed="${locked}" aria-label="${locked ? 'Reglagen är låsta – tryck för att låsa upp' : 'Reglagen är upplåsta – tryck för att låsa'}">${locked ? '🔒' : '🔓'}</button>`);
   sh.querySelector('#plock').onclick = () => { const k = panelKey(); if (ui.locks.has(k)) ui.locks.delete(k); else ui.locks.add(k); ui.touched.delete(k); render(); };
   pan.oninput = pan.onclick = (e) => {
     if (e.type === 'input' || e.target.closest?.('[data-step], [data-dblreset], .seg button, .solo, .mbtn')) ui.touched.add(panelKey());
   };
+}
+
+/**
+ * Smal rubrik (telefonen): panelens rubrikrad slås ihop med flikraden – brytaren först, flikarna bredvid, S kvar, och
+ * rubrikens övriga knappar (Preset ▾, Nollställ, ⓘ, text) i en ⋯-meny till höger. Bara flytt av färdiga, redan kopplade
+ * knappar – ingen logik ändras. Rubriktexten finns kvar för skärmläsare (blocket visar ju var du är).
+ */
+function panelCompact() {
+  if (!ui.slim) return;
+  const pan = root.querySelector('#spanel');
+  if (!pan || pan.classList.contains('fmode')) return;
+  const ph = pan.querySelector(':scope > .phead');
+  if (!ph || ph.classList.contains('pc')) return;
+  const tabs0 = ph.nextElementSibling, hasTabs = tabs0?.classList.contains('bandrow') && !!tabs0.querySelector(':scope > .chip');
+  if (!hasTabs && !ph.querySelector('label.tog')) return; // bara en rubrik (t.ex. Snabb i Live): lämnas som den är
+  ph.classList.add('pc');
+  const kids = [...ph.children], grow = kids.findIndex((k) => k.classList.contains('grow'));
+  const keep = (k) => k.matches('label.tog, .solo, [data-solo]');
+  const more = document.createElement('div');
+  more.className = 'pmore'; more.hidden = true; more.setAttribute('role', 'menu');
+  kids.forEach((k, i) => {
+    if (k.tagName === 'B') { k.classList.add('sr'); return; }
+    if (keep(k) || k.classList.contains('grow')) return;
+    if (k.tagName === 'SMALL' && i < grow) { k.remove(); return; } // "före komp." m.m. – blocket säger redan det
+    more.append(k);
+  });
+  if (hasTabs) { tabs0.classList.add('ptabs'); ph.querySelector('.grow')?.replaceWith(tabs0); }
+  if (more.children.length) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pmbtn'; b.id = 'pmore'; b.textContent = '⋯'; b.setAttribute('aria-label', 'Mer: preset, nollställ, info'); b.setAttribute('aria-expanded', 'false');
+    b.onclick = (e) => { e.stopPropagation(); more.hidden = !more.hidden; b.setAttribute('aria-expanded', String(!more.hidden)); };
+    more.addEventListener('click', (e) => { if (e.target.closest('button') && !e.target.closest('.solo')) { more.hidden = true; b.setAttribute('aria-expanded', 'false'); } });
+    ph.append(b, more);
+  }
 }
 
 /**
@@ -196,7 +231,7 @@ function panelExpand() {
   root.classList.toggle('peek', ui.sheet === 'peek');
   if (!sp || !pan || !sh) { root.classList.remove('xpand', 'peek'); return; }
   sp.classList.toggle('xpand', ui.sheet === 'full');
-  sh.insertAdjacentHTML('beforeend', '<button type="button" class="sexp" id="sexp" hidden></button>');
+  (sh.querySelector('.bslot.r') || sh).insertAdjacentHTML('beforeend', '<button type="button" class="sexp" id="sexp" hidden></button>');
   const btn = sh.querySelector('#sexp');
   btn.onclick = () => { setSheet(ui.sheet === 'full' ? 'half' : 'full'); render(); };
   let raf = 0;
@@ -207,7 +242,7 @@ function panelExpand() {
     const full = ui.sheet === 'full';
     const over = ui.sheet !== 'peek' && pan.scrollHeight > pan.clientHeight + 4;
     btn.hidden = !(full || over);
-    btn.textContent = full ? '⌄ Visa grafen' : '⌃ Visa allt';
+    btn.textContent = full ? '⤡' : '⤢';
     btn.setAttribute('aria-label', full ? 'Visa grafen igen' : 'Visa hela panelen');
     btn.setAttribute('aria-pressed', String(full));
   };

@@ -7,11 +7,11 @@ test('Live: Kompressorn ryms inte – Visa allt döljer grafen, Visa grafen tar 
   await page.locator('[data-block="comp"]').click();
   const btn = page.locator('#sexp');
   await expect(btn).toBeVisible();
-  await expect(btn).toHaveText(/Visa allt/);
+  await expect(btn).toHaveAttribute('aria-label', /Visa hela panelen/);
   const before = await page.locator('#spanel').evaluate((e) => e.clientHeight);
   await btn.click();
   await expect(page.locator('#stop')).toBeHidden();
-  await expect(page.locator('#sexp')).toHaveText(/Visa grafen/);
+  await expect(page.locator('#sexp')).toHaveAttribute('aria-label', /Visa grafen/);
   const after = await page.locator('#spanel').evaluate((e) => e.clientHeight);
   expect(after).toBeGreaterThan(before + 100); // grafen krymper automatiskt först, så vinsten är mindre än med fast graf
   // reglagen fungerar fortfarande i expanderat läge, och läget följer med till nästa block
@@ -116,7 +116,7 @@ test('bottenarket: blockraden ligger överst i arket, ovanför panelen, och alla
   await page.goto('/?sim=1&view=fil');
   await loadSong(page, 'x.wav', wav(2));
   const r = await page.evaluate(() => {
-    const b = document.querySelector('.sheet2 > .blocks').getBoundingClientRect(), p = document.querySelector('#spanel').getBoundingClientRect(), g = document.querySelector('#grab').getBoundingClientRect();
+    const b = document.querySelector('.sheet2 .blocks').getBoundingClientRect(), p = document.querySelector('#spanel').getBoundingClientRect(), g = document.querySelector('#grab').getBoundingClientRect();
     const items = [...document.querySelectorAll('.sheet2 .blk')].map((e) => e.getBoundingClientRect());
     return { blocksAbovePanel: b.bottom <= p.top + 1, grabAboveBlocks: g.bottom <= b.top + 1, n: items.length, allInside: items.every((i) => i.left >= 0 && i.right <= innerWidth + 1) };
   });
@@ -138,7 +138,7 @@ test('bottenarket: handtaget växlar halv ⇄ uppdraget, och dragning ned ger ne
   await page.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2); await page.mouse.down();
   await page.mouse.move(gb.x + gb.width / 2, gb.y + 400, { steps: 8 }); await page.mouse.up();
   await expect(page.locator('#spanel')).toBeHidden();
-  await expect(page.locator('.sheet2 > .blocks')).toBeVisible();
+  await expect(page.locator('.sheet2 .blocks')).toBeVisible();
   expect((await page.locator('#stop').boundingBox()).height).toBeGreaterThan(h0 + 150);
   // ett block i nere-läget öppnar arket (halv) och väljer blocket
   await page.locator('[data-block="comp"]').click();

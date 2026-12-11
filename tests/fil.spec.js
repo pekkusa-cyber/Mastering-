@@ -190,3 +190,25 @@ test('smal rubrik i Fil: låtmenyn har allt (Nu, Gör, Gå till), A/B i stället
   await sh.locator('[data-real="#vmenu [data-view=mer]"]').click();
   await expect(page.locator('#f-song')).toHaveCount(0);
 });
+
+test('smal rubrik: lås och ⤢ i blockraden, brytare + flikar på en rad, Preset/Nollställ under ⋯', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 411, height: 890 });
+  await page.goto('/?sim=1&slim=1&view=fil');
+  await loadSong(page, 'egen.wav', wav(3));
+  await expect(page.locator('.brow #plock')).toBeVisible();
+  await expect(page.locator('.brow #sexp')).toBeAttached();
+  await block(page, 'quick');
+  await expect(page.locator('#spanel .phead.pc .ptabs [data-qtab="ton"]')).toBeVisible(); // flikarna i rubrikraden
+  await expect(page.locator('#f-quick-clear')).toBeHidden();
+  await page.locator('#pmore').click();
+  await expect(page.locator('#f-quick-clear')).toBeVisible();
+  await page.locator('#pmore').click();
+  await page.locator('[data-qtab="ton"]').click(); // flikbyte fungerar som förut
+  await expect(page.locator('[data-qtab="ton"]')).toHaveClass(/sel/);
+  await block(page, 'comp');
+  await expect(page.locator('#spanel .phead.pc .tog input')).toBeVisible();
+  await page.locator('#pmore').click();
+  await page.locator('#fmod-comp').click();
+  await expect(page.locator('dialog[open], [role=listbox]').first()).toBeVisible();
+});

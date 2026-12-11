@@ -1025,7 +1025,7 @@ nav.vmenu button.sel { background: var(--accent-soft); color: #e6fff8; }
 .grab { flex: 0 0 auto; align-self: center; width: 76px; height: 28px; margin: 0; padding: 0; border: 0; background: none; display: grid; place-items: center; touch-action: none; cursor: grab; }
 .grab i { width: 44px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.28); }
 .grab:active i { background: rgba(94,224,192,.7); }
-.sheet2 > .blocks { order: 0; margin: 0 0 6px; padding: 5px; border-radius: 22px; background: rgba(255,255,255,.04); border: 1px solid var(--glass-line); box-shadow: none; backdrop-filter: none; }
+.sheet2 .brow > .blocks { order: 0; margin: 0 0 6px; padding: 5px; border-radius: 22px; background: rgba(255,255,255,.04); border: 1px solid var(--glass-line); box-shadow: none; backdrop-filter: none; }
 .sheet2 > .spanel { order: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; border-radius: 0; padding: 4px 2px 6px; }
 .sheet2 > .sexp { top: 3px !important; left: auto; right: 8px; padding: 0 9px; transform: none; }
 /* nere: bara handtag och blockrad, grafen tar resten */
@@ -1230,3 +1230,44 @@ dialog.songsheet .sh-views { display: grid; grid-template-columns: repeat(4, 1fr
 dialog.songsheet .sh-views button, dialog.songsheet .sh-foot button { font: inherit; background: none; border: 0; color: var(--dim); padding: 8px 0; border-radius: 12px; font-size: 13px; }
 dialog.songsheet .sh-views button.on { background: var(--accent-soft); color: var(--text); }
 dialog.songsheet .sh-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; margin-top: 8px; }
+
+/* Arkets överdel (förslag 2): lås och ⤢ i blockradens ändar, tunt handtag */
+.brow { order: 0; display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
+.brow > .blocks { flex: 1 1 auto; min-width: 0; margin: 0 !important; }
+.bslot { flex: 0 0 auto; display: flex; }
+.bslot:empty { display: none; }
+.sheet2 > .grab { height: 16px; }
+.bslot .plock, .bslot .sexp { position: static !important; transform: none; width: 32px; height: 32px; padding: 0; border-radius: 50%; display: grid; place-items: center; font-size: 14px; line-height: 1; top: auto; left: auto; right: auto; }
+.bslot .sexp { border: 1px solid var(--glass-line); background: var(--glass); color: var(--accent); font-size: 16px; }
+.bslot .sexp[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.bslot .sexp[hidden] { display: grid; visibility: hidden; }
+#app.peek .bslot .sexp { display: none; }
+.brow { gap: 4px; }
+.bslot .plock, .bslot .sexp { width: 28px !important; height: 28px !important; font-size: 13px; }
+@media (max-width: 430px) { .brow .blk { padding-left: 0 !important; padding-right: 0 !important; } .brow .blk b { font-size: 9.5px !important; letter-spacing: -.2px; } .brow .blk small { display: none; } .brow > .blocks { padding: 4px 1px !important; gap: 0 !important; } }
+
+/* Smal rubrik: panelens rubrik + flikar på en rad (panelCompact i main.js) */
+#spanel .phead.pc { position: relative; gap: 6px; margin-bottom: 4px; }
+.brow > .blocks { order: 0 !important; }
+.brow > .blocks > .blk { flex: 1 1 0; min-width: 0; }
+#spanel .phead.pc { padding: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; }
+#app.slim #spanel > .bandrow > small.dim { font-size: 11px; line-height: 1.25; }
+#spanel .phead.pc .ptabs { flex: 1 1 auto; min-width: 0; margin: 0 !important; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 2px; padding: 3px; border-radius: 14px; background: rgba(0,0,0,.25); }
+#spanel .phead.pc .ptabs::-webkit-scrollbar { display: none; }
+#spanel .phead.pc .ptabs .chip { flex: 0 0 auto; padding: 5px 10px; font-size: 12.5px; border: 0; background: none; }
+#spanel .phead.pc .ptabs .chip.sel { background: #263035; color: #fff; }
+#spanel .phead.pc:not(:has(.ptabs))::after { content: ''; flex: 1; }
+#spanel .phead.pc .tog { transform: scale(.82); transform-origin: left center; margin-right: -6px; }
+.pmbtn { flex: 0 0 auto; width: 32px; height: 30px; border-radius: 15px; border: 1px solid var(--glass-line); background: var(--glass); color: var(--text); font: inherit; font-size: 16px; line-height: 1; padding: 0; }
+.pmbtn[aria-expanded="true"] { border-color: var(--accent); }
+.pmore { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 200px; max-width: 92vw; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 10px; border-radius: 16px; background: #182124; border: 1px solid var(--glass-line); box-shadow: 0 12px 30px rgba(0,0,0,.5); white-space: normal; }
+.pmore[hidden] { display: none; }
+.pmore > * { width: 100%; }
+.pmore small { white-space: normal !important; }
+/* Precis: band 1–10 på en rad, På/typ/Dynamisk kompakt */
+#app.slim #spanel .feqbands { flex-wrap: nowrap; gap: 3px; }
+#app.slim #spanel .feqbands .chip { flex: 1 1 0; min-width: 0; padding: 4px 0; }
+#app.slim #spanel .feqon { flex-wrap: nowrap; gap: 6px; }
+#app.slim #spanel .feqon .switch { font-size: 12.5px; }
+@media (max-width: 340px) { .brow .blk b { font-size: 8.5px !important; letter-spacing: -.3px; } .bslot .plock, .bslot .sexp { width: 26px !important; height: 26px !important; } }
+@media (min-width: 341px) and (max-width: 395px) { .brow .blk b { font-size: 8.5px !important; letter-spacing: -.3px; } .brow { gap: 3px; } .bslot .plock, .bslot .sexp { width: 26px !important; height: 26px !important; } }
