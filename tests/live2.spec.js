@@ -162,7 +162,7 @@ test('layout B: runda brytare i rubriken, smal rad, fast graf och block utan scr
   // Inget i appen scrollar – skärmen är exakt fönstret
   for (const b of ['quick', 'in', 'eq1', 'comp', 'eq2', 'limiter', 'out']) {
     await block(page, b);
-    expect(await page.evaluate(() => document.scrollingElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+    await expect.poll(() => page.evaluate(() => document.scrollingElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0); // efter att layouten satt sig
     await expect(page.locator('#stop')).toBeInViewport();
     await expect(page.locator('#spanel')).toBeInViewport({ ratio: 1 }); // panelen når ända ner – ingen rad längst ner
   }
