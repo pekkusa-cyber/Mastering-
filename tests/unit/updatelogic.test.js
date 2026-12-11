@@ -36,3 +36,14 @@ test('nativenivå och versionstext', () => {
   assert.equal(versionText('0.3.17', 18, ''), '0.3.17 · webb 18');
   assert.equal(versionText('', 0, ''), 'webb');
 });
+
+test('uppdateringskälla: nyaste giltiga manifest vinner, det nya repot vid lika, 404 hoppas över', async () => {
+  const { pickSource } = await import('../../src/updatelogic.js');
+  const NEW = 'ny', OLD = 'gammal';
+  assert.equal(pickSource([{ base: NEW, m: { version: 120 } }, { base: OLD, m: { version: 120 } }]).base, NEW);
+  assert.equal(pickSource([{ base: NEW, error: new Error('404') }, { base: OLD, m: { version: 119 } }]).base, OLD);
+  assert.equal(pickSource([{ base: NEW, m: { version: 118 } }, { base: OLD, m: { version: 121 } }]).base, OLD);
+  assert.equal(pickSource([{ base: NEW, m: { version: 122 } }, { base: OLD, error: new Error('404') }]).base, NEW);
+  assert.equal(pickSource([{ base: NEW, m: { nej: 1 } }, { base: OLD, m: { version: 3 } }]).base, OLD);
+  assert.throws(() => pickSource([{ base: NEW, error: new Error('404') }, { base: OLD, error: new Error('404') }]), /404/);
+});

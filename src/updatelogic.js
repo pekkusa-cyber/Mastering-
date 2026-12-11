@@ -28,3 +28,17 @@ export function versionText(appVersion, bundle, built) {
     : '';
   return `${appVersion || 'webb'}${bundle ? ` · webb ${bundle}` : ''}${when}`;
 }
+
+/**
+ * Väljer uppdateringskälla: den med högst version bland giltiga manifest (vid lika vinner den första = det nya
+ * uppdateringsrepot). Ett privat eller tomt repo (404) hoppas över. Kastar om ingen källa svarade.
+ */
+export function pickSource(results) {
+  let best = null;
+  for (const r of results) {
+    if (!r || r.error || typeof r.m?.version !== 'number') continue;
+    if (!best || r.m.version > best.m.version) best = r;
+  }
+  if (!best) throw results.find((r) => r?.error)?.error || new Error('ingen uppdateringskälla svarade');
+  return best;
+}

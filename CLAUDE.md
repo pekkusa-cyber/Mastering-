@@ -38,3 +38,4 @@ Varje vy har en förklaring i `src/help.js` (ⓘ i rubriken), och varje reglage/
 Filen `native-level` är mittensiffran i versionen. **Höj den när Kotlin-koden, manifestet eller Capacitor-plugins ändras** –
 annars försöker appen köra en webbdel som kräver inbyggd kod den inte har. Webbändringar (src/) når telefonen
 automatiskt via releasen "live" (`src/updater.js`, `AppUpdatePlugin.kt`); ny nativenivå erbjuds som ny APK.
+Releaserna publiceras i det publika repot `pekkusa-cyber/masterlab-uppdateringar` (secret `RELEASES_TOKEN`, steget `rel` i `android.yml`) och, tills vidare, även här; appen läser båda och tar nyaste (`SOURCES` i `updater.js`, `pickSource` i `updatelogic.js`), så koden i `Mastering-` kan vara privat.

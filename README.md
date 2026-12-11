@@ -68,6 +68,9 @@ Repo-secrets för signerade byggen: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE
 ## Uppdateringar
 
 Varje bygge publicerar `latest.json`, `bundle.zip` (webbdelen) och `masterlab.apk` i releasen **live**.
+Releaserna läggs i det publika repot **pekkusa-cyber/masterlab-uppdateringar** (kräver secret `RELEASES_TOKEN`:
+en fine-grained token med *Contents: Read and write* på just det repot) och tills vidare även i detta repo. Appen läser
+båda och tar den nyaste, så det här repot kan göras privat utan att uppdateringarna slutar fungera.
 Appen söker när den öppnas:
 
 - **Webbdelen** (gränssnitt, presets, hjälptexter) byts automatiskt – ingen installation.

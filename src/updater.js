@@ -5,10 +5,12 @@
    Ett paket används bara om det är byggt för samma nativenivå som den installerade appen (native-level). */
 import { Capacitor, WebView, registerPlugin } from '@capacitor/core';
 import { App } from '@capacitor/app';
-import { decide, nativeFromVersionName, versionText as vt } from './updatelogic.js';
+import { decide, nativeFromVersionName, pickSource, versionText as vt } from './updatelogic.js';
 
-const REPO = 'pekkusa-cyber/Mastering-';
-export const BASE = `https://github.com/${REPO}/releases/download/live/`;
+/* Releaserna ligger i ett eget publikt repo (koden i Mastering- kan vara privat). Det gamla är reserv tills alla
+   telefoner har en webbdel som känner till det nya – ett privat repo svarar 404 och hoppas då bara över. */
+export const SOURCES = ['pekkusa-cyber/masterlab-uppdateringar', 'pekkusa-cyber/Mastering-'].map((r) => `https://github.com/${r}/releases/download/live/`);
+export let BASE = SOURCES[0];
 /* global __BUNDLE_VERSION__, __BUILD_TIME__ */
 export const BUNDLE = typeof __BUNDLE_VERSION__ === 'number' ? __BUNDLE_VERSION__ : 0;
 export const BUILT = typeof __BUILD_TIME__ === 'string' ? __BUILD_TIME__ : '';
@@ -44,9 +46,14 @@ export async function markBooted() {
   try { await WebView.persistServerBasePath(); } catch { /* */ }
 }
 
+/** Hämtar latest.json från alla källor och tar den nyaste; bundle och APK hämtas sedan från samma ställe. */
 async function manifest() {
-  const { text } = await AppUpdate.getText({ url: `${BASE}latest.json?t=${Date.now()}` });
-  return JSON.parse(text);
+  const results = await Promise.all(SOURCES.map(async (base) => {
+    try { const { text } = await AppUpdate.getText({ url: `${base}latest.json?t=${Date.now()}` }); return { base, m: JSON.parse(text) }; } catch (e) { return { base, error: e }; }
+  }));
+  const best = pickSource(results);
+  BASE = best.base;
+  return best.m;
 }
 
 /**

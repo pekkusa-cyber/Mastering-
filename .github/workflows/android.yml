@@ -76,6 +76,18 @@ jobs:
           npm run build
           npx cap sync android
 
+      - name: Kontrollera nyckel för uppdateringsrepot
+        id: rel
+        env:
+          T: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -z "$T" ]; then
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=RELEASES_TOKEN saknas::Uppdateringarna publiceras bara i detta repo. Lägg till secret RELEASES_TOKEN (Contents: Read and write på pekkusa-cyber/masterlab-uppdateringar) innan repot görs privat."
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Kontrollera signeringsnyckel
         id: keys
         env:
@@ -127,6 +139,23 @@ jobs:
             Bygge ${{ github.run_number }} från ${{ github.sha }} (gren ${{ github.ref_name }}).
             ${{ steps.keys.outputs.ok != 'true' && 'Obs: debug-bygge (signeringsnyckel saknas i repo-secrets).' || '' }}
 
+      # Releaserna speglas till ett eget publikt repo så att koden kan vara privat (src/updater.js läser därifrån först).
+      # Kräver secret RELEASES_TOKEN (fine-grained token med Contents: Read and write på masterlab-uppdateringar).
+      - name: Publicera Release i uppdateringsrepot
+        if: steps.rel.outputs.ok == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: pekkusa-cyber/masterlab-uppdateringar
+          token: ${{ secrets.RELEASES_TOKEN }}
+          tag_name: v0.${{ steps.native.outputs.level }}.${{ github.run_number }}
+          name: Masterlab 0.${{ steps.native.outputs.level }}.${{ github.run_number }}${{ steps.keys.outputs.ok != 'true' && ' (debug)' || '' }}
+          prerelease: ${{ github.ref != 'refs/heads/main' || steps.keys.outputs.ok != 'true' }}
+          make_latest: ${{ github.ref == 'refs/heads/main' && steps.keys.outputs.ok == 'true' }}
+          files: masterlab.apk
+          body: |
+            Ladda ner **masterlab.apk** på telefonen och öppna filen för att installera eller uppdatera.
+            Bygge ${{ github.run_number }}.
+
       # Live-uppdatering (src/updater.js): appen hämtar latest.json och bundle.zip från releasen "live".
       # Webbdelen byts automatiskt; ändras nativenivån (native-level) erbjuder appen den nya APK:n.
       - name: Paketera live-uppdatering
@@ -149,4 +178,22 @@ jobs:
             masterlab.apk
           body: |
             Appen hämtar uppdateringar härifrån av sig själv. Senaste bygge: ${{ github.run_number }} (${{ github.sha }}).
+            Vill du installera för hand: ladda ner **masterlab.apk**.
+
+      - name: Publicera live-uppdatering i uppdateringsrepot
+        if: steps.rel.outputs.ok == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: pekkusa-cyber/masterlab-uppdateringar
+          token: ${{ secrets.RELEASES_TOKEN }}
+          tag_name: live
+          name: Masterlab – senaste (live-uppdatering)
+          make_latest: false
+          overwrite_files: true
+          files: |
+            latest.json
+            bundle.zip
+            masterlab.apk
+          body: |
+            Appen hämtar uppdateringar härifrån av sig själv. Senaste bygge: ${{ github.run_number }}.
             Vill du installera för hand: ladda ner **masterlab.apk**.
