@@ -155,6 +155,37 @@ test('lås per flik: upplåst tills du ändrar, låses när du byter flik, lås-
   await expect(page.locator('#spanel')).not.toHaveClass(/locked/);
 });
 
+test('låst flik: brytare, −/+ och knappar ändrar ingenting; Assistent/Jämför/Album har inget lås', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto('/?sim=1&view=fil');
+  await loadSong(page, 'egen.wav', wav(2));
+  await block(page, 'eq1');
+  await page.locator('#plock').click();
+  await expect(page.locator('#spanel')).toHaveClass(/locked/);
+  const tog = page.locator('#spanel label.tog').first();
+  const box = tog.locator('input');
+  const before = await box.isChecked();
+  await tog.click({ force: true });
+  await expect(box).toBeChecked({ checked: before });
+  await expect(page.locator('#locknote')).toBeVisible();
+  const step = page.locator('#spanel [data-step]').first();
+  if (await step.count()) {
+    const id = await step.getAttribute('data-step');
+    const inp = page.locator(`#${id}`);
+    const v = await inp.inputValue();
+    await step.click({ force: true });
+    await expect(inp).toHaveValue(v);
+  }
+  await page.locator('#plock').click();
+  await expect(page.locator('#spanel')).not.toHaveClass(/locked/);
+  await tog.click();
+  await expect(box).toBeChecked({ checked: !before });
+  // Lägen utan reglage
+  await page.locator('#f-song').click(); await page.locator('dialog.songsheet [data-fmode="compare"]').click();
+  await expect(page.locator('#spanel.fmode')).toBeVisible();
+  await expect(page.locator('#plock')).toHaveCount(0);
+});
+
 test('i en vanlig webbläsare öppnas Fil direkt (live kräver Android)', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('h1')).toHaveText('Fil');

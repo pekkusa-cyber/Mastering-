@@ -373,25 +373,37 @@ function continueOrFresh() {
 let renderTimer = 0, refTimer = 0;
 /** Jämförelsen mot referensen hålls aktuell av sig själv: när en referens är vald och EQ-grafen eller Mot referens syns. */
 const refAutoOn = () => !!(F.input && currentRef() && (F.graph === 'eq' || (fBlock() === 'eq1' && F.eqView1 === 'ref')));
+/** Nyckel för förhandsprofilen: exakt de inställningar som renderas (även ändringar som inte går via paramsChanged, t.ex. Auto, en version eller Skicka till Fil). */
+const pkey = () => (F.input ? JSON.stringify(effective()) + '|' + (F.result?.drive ?? 0) : '');
 /** Profil att jämföra med referensen: den snabba förhandsprofilen om den hör till nuvarande inställningar, annars senaste rendering. */
 function ownProfile() {
-  if (F.prev && F.prev.rev === (F.rev || 0)) return F.prev.profile;
+  if (F.prev && F.prev.rev === pkey()) return F.prev.profile;
   return F.result?.profile || F.prev?.profile || F.profile;
 }
-const refFresh = () => !!(F.prev && F.prev.rev === (F.rev || 0)) || (!!F.result && !F.stale);
-let prevBusy = false;
-/** Räknar snabbt om profilen (några delar av låten) för jämförelsen mot referensen. */
-async function ensurePreview() {
-  if (!F.input || refFresh()) return;
-  const rev = F.rev || 0;
+const refFresh = () => !!(F.prev && F.prev.rev === pkey()) || (!!F.result && !F.stale && F.resultKey === JSON.stringify(effective()));
+let prevBusy = false, prevJob = null, prevFailRev = '';
+const dragging = () => !!document.querySelector('.vrow.dragging, .dragging');
+/** Räknar snabbt om profilen (några delar av låten) för jämförelsen mot referensen. Samma inställning räknas bara en gång åt gången; misslyckas den försöks det inte igen förrän något ändras. */
+function ensurePreview() {
+  if (!F.input || refFresh()) return Promise.resolve();
+  const rev = pkey();
+  if (prevJob && prevJob.rev === rev) return prevJob.p;
+  if (prevFailRev === rev) return Promise.resolve();
   prevBusy = true; if (refAutoOn()) app.renderPart('fileStatus');
-  try {
-    const r = await renderPreview(F.input, effective(), F.result?.drive ?? 0);
-    if ((F.rev || 0) === rev) F.prev = { rev, profile: r.profile };
-  } catch { /* avbruten av en nyare */ }
-  prevBusy = false;
-  app.render();
-  if (!F.prev || F.prev.rev !== (F.rev || 0)) { if (refAutoOn()) scheduleRefRender(); }
+  const p = (async () => {
+    try {
+      const r = await renderPreview(F.input, effective(), F.result?.drive ?? 0);
+      if (pkey() === rev) F.prev = { rev, profile: r.profile };
+    } catch (e) {
+      if (!/avbruten/.test(e?.message || '') && pkey() === rev) prevFailRev = rev;
+    }
+    if (prevJob?.rev === rev) { prevJob = null; prevBusy = false; }
+    const redraw = () => { if (dragging()) return setTimeout(redraw, 300); app.render(); };
+    redraw();
+    if ((!F.prev || F.prev.rev !== pkey()) && prevFailRev !== pkey() && refAutoOn()) scheduleRefRender();
+  })();
+  prevJob = { rev, p };
+  return p;
 }
 function scheduleRefRender(delay = 500) {
   clearTimeout(refTimer);
@@ -449,13 +461,13 @@ function busy(text, frac = null) {
 
 async function doRender({ quiet = false } = {}) {
   if (!F.input) return;
-  const mine = F.rev || 0;
+  const mine = F.rev || 0, key = JSON.stringify(effective());
   F.rendering = true; F.progress = 0; F.msg = '';
   app.renderPart('fileStatus');
   if (!quiet) busy('Renderar – räknar mätare och export…', 0);
   try {
     const r = await renderInWorker(F.input, effective(), (x) => { F.progress = x; if (!quiet) busy('Renderar – räknar mätare och export…', x); app.renderPart('fileProgress'); });
-    F.result = r;
+    F.result = r; F.resultKey = key;
     lvlCache.set(lvlKey(effective()), r.drive);
     if (realtime) playParams(heard(), curDrive());
     else {
@@ -1617,6 +1629,8 @@ export function bindFil(root) {
     // Är resultatet föråldrat (du har ändrat något sedan senaste renderingen) räknas det om först, annars läggs en gammal skillnad på.
     await ensurePreview();
     if (!currentRef()) return;
+    if (!refFresh()) await doRender({ quiet: true }); // förhandsprofilen gick inte att räkna: hela låten i stället, aldrig en gammal skillnad
+    if (!refFresh()) { F.refMsg = 'Kunde inte räkna om låten – Matcha avbröts.'; app.render(); return; }
     pushUndo();
     const own = ownProfile();
     const add = toFileMatchEq(matchEqCurve(own, currentRef().profile, { amount: F.matchAmount / 100 }));

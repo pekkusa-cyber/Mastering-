@@ -168,12 +168,26 @@ if (isSim) window.__back = onBack; // testerna
  */
 const panelKey = () => {
   const sub = [...root.querySelectorAll('#spanel .bandrow .sel, #spanel .qtabs .sel')].map((b) => b.textContent.trim()).join('/');
-  return `${ui.view}:${ui.blocks?.[ui.view] || ui.liveBlock || ''}:${sub}`;
+  const blk = root.querySelector('.sheet2 [data-block][aria-selected="true"]')?.dataset.block || '';
+  return `${ui.view}:${blk}:${sub}`;
 };
+/** Det som ändrar ett värde i panelen (allt annat – flikar, ⓘ, ⋯, rullning – fungerar även låst). */
+const CHANGE_SEL = 'input, select, textarea, label, .vs, .vname, .seg button, .mbtn, .picker, [data-step], [data-fnudge], [data-reset], [data-fix], #f-feq-reset, #peq-flat';
+/** Räknas som en ändring (låser fliken när du lämnar den): inte solo/lyssning och inte ett enkeltryck på namnet (dubbeltryck nollställer). */
+const TOUCH_SEL = '[data-step], [data-fnudge], [data-reset], [data-fix], .seg button, .mbtn, #f-feq-reset, #peq-flat';
 ui.locks ||= new Set(); ui.touched ||= new Set();
+let lockT = 0;
+/** Kort ruta: fliken är låst (låset blinkar). */
+function lockNote(sh) {
+  let n = sh.querySelector('#locknote');
+  if (!n) { sh.insertAdjacentHTML('beforeend', '<div class="locknote" id="locknote" role="status">🔒 Låst – tryck på låset för att ändra</div>'); n = sh.querySelector('#locknote'); }
+  sh.querySelector('#plock')?.classList.add('blink');
+  clearTimeout(lockT); lockT = setTimeout(() => { n.remove(); sh.querySelector('#plock')?.classList.remove('blink'); }, 1800);
+}
 function panelLock() {
   const pan = root.querySelector('#spanel'), sh = root.querySelector('.sheet2');
   if (!pan || !sh) return;
+  if (pan.classList.contains('fmode')) { ui.lastKey = ''; return; } // Assistent/Jämför/Album: inga reglage att skydda
   const key = panelKey();
   if (ui.lastKey && ui.lastKey !== key && ui.touched.has(ui.lastKey)) { ui.locks.add(ui.lastKey); ui.touched.delete(ui.lastKey); }
   ui.lastKey = key;
@@ -181,9 +195,20 @@ function panelLock() {
   pan.classList.toggle('locked', locked);
   (sh.querySelector('.bslot.l') || sh).insertAdjacentHTML('beforeend', `<button type="button" class="plock${locked ? ' on' : ''}" id="plock" aria-pressed="${locked}" aria-label="${locked ? 'Reglagen är låsta – tryck för att låsa upp' : 'Reglagen är upplåsta – tryck för att låsa'}">${locked ? '🔒' : '🔓'}</button>`);
   sh.querySelector('#plock').onclick = () => { const k = panelKey(); if (ui.locks.has(k)) ui.locks.delete(k); else ui.locks.add(k); ui.touched.delete(k); render(); };
-  pan.oninput = pan.onclick = (e) => {
-    if (e.type === 'input' || e.target.closest?.('[data-step], [data-dblreset], .seg button, .solo, .mbtn')) ui.touched.add(panelKey());
+  // Låst: stoppa alla värdeändringar innan vyns egna lyssnare får dem (CSS räcker inte för knappar och etiketter).
+  const guard = (e) => {
+    if (!pan.classList.contains('locked') || (e.type === 'keydown' && e.key === 'Tab')) return;
+    const t = e.target.closest?.(CHANGE_SEL);
+    if (!t || !pan.contains(t) || t.closest('.ptabs, .qtabs, .bandrow .chip, [data-info], #pmore')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.type === 'click') lockNote(sh);
   };
+  if (pan.__guard) for (const t of ['click', 'dblclick', 'input', 'change', 'keydown']) pan.removeEventListener(t, pan.__guard, true);
+  pan.__guard = guard;
+  for (const t of ['click', 'dblclick', 'input', 'change', 'keydown']) pan.addEventListener(t, guard, true);
+  pan.oninput = (e) => { if (!e.target.closest?.('.solo, [data-solo]')) ui.touched.add(panelKey()); };
+  pan.onclick = (e) => { if (e.target.closest?.(TOUCH_SEL)) ui.touched.add(panelKey()); };
+  pan.ondblclick = (e) => { if (e.target.closest?.('[data-dblreset]')) ui.touched.add(panelKey()); };
 }
 
 /**
