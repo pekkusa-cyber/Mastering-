@@ -210,7 +210,13 @@ function panelCompact() {
     if (k.tagName === 'SMALL' && i < grow) { k.remove(); return; } // "före komp." m.m. – blocket säger redan det
     more.append(k);
   });
-  if (hasTabs) { tabs0.classList.add('ptabs'); ph.querySelector('.grow')?.replaceWith(tabs0); }
+  if (hasTabs) {
+    tabs0.classList.add('ptabs'); ph.querySelector('.grow')?.replaceWith(tabs0);
+    // efter en omritning står flikraden i början – rulla fram den valda fliken (t.ex. Precis längst till höger)
+    const sel = tabs0.querySelector(':scope > .chip.sel');
+    const reveal = () => { if (!sel?.isConnected) return; const a = tabs0.getBoundingClientRect(), b = sel.getBoundingClientRect(); if (b.right > a.right) tabs0.scrollLeft += b.right - a.right + 12; else if (b.left < a.left) tabs0.scrollLeft -= a.left - b.left + 12; };
+    reveal(); requestAnimationFrame(reveal);
+  }
   if (more.children.length) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'pmbtn'; b.id = 'pmore'; b.textContent = '⋯'; b.setAttribute('aria-label', 'Mer: preset, nollställ, info'); b.setAttribute('aria-expanded', 'false');
@@ -349,7 +355,11 @@ document.addEventListener('click', (e) => {
 // Klick på ⓘ (förklaring av ett reglage/sektion) och på vyns hjälp
 document.addEventListener('click', (e) => {
   const i = e.target.closest('[data-info]');
-  if (i) { e.preventDefault(); e.stopPropagation(); showInfo(i.dataset.info); return; }
+  if (i) {
+    e.preventDefault(); e.stopPropagation();
+    const pm = i.closest('.pmore'); if (pm) { pm.hidden = true; document.getElementById('pmore')?.setAttribute('aria-expanded', 'false'); } // ⓘ i panelens ⋯-meny stänger menyn
+    showInfo(i.dataset.info); return;
+  }
   const h = e.target.closest('[data-help]');
   if (h) { const vm = document.getElementById('vmenu'); if (vm) vm.hidden = true; const t = HELP[h.dataset.help] || HELP.live; sheet(`<div class="help-body"><h2>${esc(t.title)}</h2>${t.html}</div>`, { cls: 'helpsheet' }); }
 }, true);

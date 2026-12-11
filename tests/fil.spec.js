@@ -210,5 +210,15 @@ test('smal rubrik: lås och ⤢ i blockraden, brytare + flikar på en rad, Prese
   await expect(page.locator('#spanel .phead.pc .tog input')).toBeVisible();
   await page.locator('#pmore').click();
   await page.locator('#fmod-comp').click();
-  await expect(page.locator('dialog[open], [role=listbox]').first()).toBeVisible();
+  await expect(page.locator('dialog[open], [role=listbox]').first()).toBeVisible();  await page.keyboard.press('Escape');
+  // en flik längst till höger syns efter omritningen (flikraden rullas fram)
+  await block(page, 'eq2');
+  await page.locator('[data-feq2="feq"]').click();
+  await expect(page.locator('#spanel .ptabs [data-feq2="feq"]')).toHaveClass(/sel/);
+  const inView = await page.evaluate(() => { const t = document.querySelector('#spanel .ptabs'), c = t.querySelector('.sel'); const a = t.getBoundingClientRect(), b = c.getBoundingClientRect(); return b.left >= a.left - 1 && b.right <= a.right + 1; });
+  expect(inView).toBe(true);
+  // A (originalet): flikarna har full kontrast
+  await page.locator('#f-ab').click();
+  await expect(page.locator('#f-ab')).toHaveAttribute('aria-pressed', 'false');
+  expect(await page.locator('#spanel .ptabs').evaluate((e) => getComputedStyle(e.closest('.phead')).opacity)).toBe('1');
 });

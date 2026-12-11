@@ -1005,6 +1005,9 @@ nav.vmenu button.sel { background: var(--accent-soft); color: #e6fff8; }
 #app:has(#f-ab[aria-pressed="false"]) .spanel:not(.fmode) > .abnote { display: flex; }
 #app:has(#f-ab[aria-pressed="false"]) .spanel:not(.fmode) > :not(.abnote):not(.bandrow) { opacity: .38; filter: grayscale(1); pointer-events: none; user-select: none; }
 #app:has(#f-ab[aria-pressed="false"]) .spanel:not(.fmode) .bandrow .chip { pointer-events: auto; }
+/* smal rubrik: flikarna ligger i rubrikraden – bara brytaren/S/⋯ tonas, flikarna behåller full kontrast */
+#app:has(#f-ab[aria-pressed="false"]) .spanel:not(.fmode) > .phead.pc { opacity: 1; filter: none; pointer-events: auto; }
+#app:has(#f-ab[aria-pressed="false"]) .spanel:not(.fmode) > .phead.pc > :not(.ptabs) { opacity: .38; filter: grayscale(1); pointer-events: none; }
 
 /* Exportrutan: filnamn och mapp */
 .exname { display: flex; flex-direction: column; gap: 4px; margin: 12px 0 8px; font-size: 12.5px; color: var(--dim); }
