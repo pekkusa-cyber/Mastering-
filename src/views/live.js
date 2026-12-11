@@ -159,6 +159,7 @@ export function settingsBody() {
       <button class="btn small ${ui.corr?.bass === 'master' ? 'primary' : ''}" id="corr-bass-master" aria-pressed="${ui.corr?.bass === 'master'}">Mastring (neutral)</button></div>` : ''}
     ${slider({ id: 'corr-strength', label: 'Styrka', value: ui.corr?.strength ?? 100, range: [0, 100, 5, '%'], info: 'corrStrength', resetTo: 100, kind: 'corr', key: 'strength' })}
     <div class="row">${sw('corr-level', ui.corr?.level !== false, 'Samma volym som utan korrigering')}${infoBtn('corrLevel')}</div>
+    ${autoHpHtml(s, out)}
     ${correctionGraphSvg({ freqs, exact, applied: appliedCurve(sent, freqs), preamp: sent.preamp })}
     <p class="hint small" data-testid="corr-acc">Appen följer AutoEq-kurvan med i snitt ${acc.mean.toFixed(2)} dB avvikelse (som mest ${acc.max.toFixed(1)} dB vid ${acc.at >= 1000 ? `${(acc.at / 1000).toFixed(1)} kHz` : `${acc.at} Hz`}).
       ${ui.corr?.level !== false ? `Nivån höjs ${fmtDb(sent.levelComp)} dB så att det låter lika högt; en säkerhetslimiter tar toppar som annars skulle klippa.` : `Preamp ${fmtDb(sent.preamp)} dB – därför låter det lägre.`}${infoBtn('corrAccuracy')}</p>
@@ -175,6 +176,27 @@ export function settingsBody() {
     <div class="row">${prof ? `<span class="ok small" data-testid="profile">✓ ${esc(prof.label)}</span><span class="grow"></span><button class="btn small ghost" id="prof-del" aria-label="Ta bort profilen">Ta bort</button>`
       : '<span class="hint small">Ingen profil – samma inställning för alla utgångar.</span><span class="grow"></span><button class="btn small" id="prof-save">Spara nuvarande</button>'}</div>
     ${s.profileApplied ? `<p class="hint small" id="profmsg">Profilen för ${esc(s.profileApplied)} används.</p>` : ''}`;
+}
+
+/** Automatisk hörlurskorrigering: brytaren och de kopplade utgångarna (motorn minns dem, se HpAuto.kt). */
+function autoHpHtml(s, out) {
+  const c = s.correction || {};
+  if (!('auto' in c)) return ''; // äldre motor utan automatik
+  const devs = c.devices || [];
+  const now = out.name ? `<p class="hint small" data-testid="autohp-now">${esc(out.name)}: korrigeringen är <b>${c.on ? 'på' : 'av'}</b>${c.on ? '' : devs.some((d) => d.on) ? ' – inte dina hörlurar' : ''}.</p>` : '';
+  const list = devs.length ? `<div class="hpdevs" data-testid="autohp-devs">${devs.map((d) => `<div class="row"><span class="small">${d.on ? '🎧' : '⛔'} ${esc(d.name)}<span class="dim">${d.on ? ` → ${esc(d.hp)}` : ' – alltid av'}</span></span><span class="grow"></span>
+    <button class="btn small ghost" data-hpforget="${esc(d.key)}" aria-label="Glöm ${esc(d.name)}">✕</button></div>`).join('')}</div>` : '';
+  return `<div class="row">${`<label class="switch"><input type="checkbox" id="autohp" ${c.auto !== false ? 'checked' : ''}> Automatiskt efter hörlurar</label>`}${infoBtn('autoHp')}</div>
+    ${c.auto !== false ? `${now}${list}` : ''}`;
+}
+
+/** Motorn bytte hörlurskorrigering själv (andra hörlurar anslöts, eller bilen): visa samma i appen och säg det kort. */
+export function syncHpFromStatus(prevNote) {
+  const c = ui.status?.correction;
+  if (!c) return;
+  if (c.id && c.id !== ui.corr?.id && headphones().some((h) => h.id === c.id)) ui.corr = { ...ui.corr, id: c.id };
+  if (ui.corr && !!ui.corr.on !== !!c.on) ui.corr = { ...ui.corr, on: !!c.on };
+  if (c.note && c.note !== prevNote) say(c.note);
 }
 
 let settingsDialog = null;
@@ -769,7 +791,7 @@ export async function sendCorrection(on = ui.status?.correction?.on) {
   const hp = headphones().find((h) => h.id === ui.corr.id) || BUILTIN_HEADPHONES[0];
   ui.corr = { ...ui.corr, on: !!on, id: hp.id };
   await save('corr', ui.corr);
-  const r = await LiveDsp.setCorrection({ on: !!on, correction: correctionToSend(hp) });
+  const r = await LiveDsp.setCorrection({ on: !!on, correction: { ...correctionToSend(hp), id: hp.id } });
   if (r && typeof r === 'object' && 'total' in r) ui.report = { ...r, at: Date.now(), user: true };
   ui.status = await LiveDsp.getStatus();
 }
@@ -972,6 +994,11 @@ function bindSettings(root) {
     renderSettings();
   };
   root.querySelector('#corr-pick').onclick = pickHeadphones;
+  const ah = root.querySelector('#autohp');
+  if (ah) ah.onchange = async () => { try { ui.status = await LiveDsp.setAutoHp({ on: ah.checked }); } catch (e) { ui.corrMsg = e.message; } renderSettings(); app.renderPart('status'); };
+  root.querySelectorAll('[data-hpforget]').forEach((b) => {
+    b.onclick = async () => { try { ui.status = await LiveDsp.forgetHpDevice({ key: b.dataset.hpforget }); } catch (e) { ui.corrMsg = e.message; } renderSettings(); };
+  });
   for (const bass of ['listen', 'master']) {
     const b = root.querySelector(`#corr-bass-${bass}`);
     if (b) b.onclick = async () => {

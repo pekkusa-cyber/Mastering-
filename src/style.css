@@ -1288,3 +1288,8 @@ dialog.songsheet .sh-now.three { grid-template-columns: repeat(3, 1fr); }
   background: var(--glass, rgba(20,24,30,.92)); border: 1px solid var(--glass-line, rgba(255,255,255,.15)); font-size: 12.5px; white-space: nowrap; pointer-events: none; }
 #plock.blink { animation: plblink .5s ease-in-out 3; }
 @keyframes plblink { 50% { transform: scale(1.25); color: var(--accent); } }
+
+/* Automatisk hörlurskorrigering: kopplade utgångar */
+.hpdevs { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 6px; }
+.hpdevs .row { min-height: 32px; }
+.hpdevs .dim { opacity: .65; }

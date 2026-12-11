@@ -7,7 +7,7 @@ import { esc, showInfo, sheet } from './ui.js';
 import * as updater from './updater.js';
 import { load, save } from './store.js';
 import { loadRefs } from './refs.js';
-import { liveView, bindLive, initLive, changed, bindStatus, renderViz, renderSettings, openSettings, syncProfileFromStatus, renderScreen, wantsSpectrum, onSpectrumWanted, headerToggles, refreshStatus, pickHeadphones, headphoneName, livePill, liveAb } from './views/live.js';
+import { liveView, bindLive, initLive, changed, bindStatus, renderViz, renderSettings, openSettings, syncProfileFromStatus, syncHpFromStatus, renderScreen, wantsSpectrum, onSpectrumWanted, headerToggles, refreshStatus, pickHeadphones, headphoneName, livePill, liveAb } from './views/live.js';
 import { analysView, bindAnalys, renderSpectrum, setMonitor } from './views/analys.js';
 import { filView, bindFil, renderFilePart, stopFilePlayback, songPill, abBtn } from './views/fil.js';
 import { merView, bindMer, refreshPerms, debugCard, bindDebug } from './views/mer.js';
@@ -403,8 +403,9 @@ async function init() {
   await initLive();
   ui.status = await LiveDsp.getStatus();
   await LiveDsp.addListener('status', (x) => {
-    const prev = ui.status?.output?.key;
+    const prev = ui.status?.output?.key, prevNote = ui.status?.correction?.note;
     ui.status = x;
+    syncHpFromStatus(prevNote); // automatisk hörlurskorrigering: motorn kan ha slagit på/av eller bytt hörlurar
     // Ny ljudutgång med sparad profil: motorn har redan bytt – visa samma inställning i appen
     if (syncProfileFromStatus(prev)) { render(); return; }
     if (!ui.busy) renderPart('status');

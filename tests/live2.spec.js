@@ -129,7 +129,7 @@ test('hörlurskorrigering: byt till Jabra Elite Active 75t och tillbaka', async 
   await expect.poll(() => page.evaluate(() => window.__simCorrection?.name)).toBe('Jabra Elite Active 75t');
   await expect(page.locator('#corr-pick')).toContainText('Jabra Elite Active 75t');
   await page.getByRole('button', { name: 'Välj hörlurar' }).click();
-  await page.getByRole('button', { name: /Soundcore Liberty 4 Pro/ }).click();
+  await page.locator('[data-hp="liberty4pro"]').click();
   await expect.poll(() => page.evaluate(() => window.__simCorrection?.name)).toBe('Soundcore Liberty 4 Pro');
 });
 
@@ -249,4 +249,40 @@ test('hörlurskorrigering: Bas Mastring (neutral) sänker basen och går att vä
   await expect(page.locator('#corr-bass-master')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#corr-bass-listen').click();
   await expect.poll(bass40).toBeCloseTo(before, 1);
+});
+
+test('automatisk hörlurskorrigering: av i bilen och på högtalaren, på igen när hörlurarna kommer tillbaka', async ({ page }) => {
+  await page.goto('/?sim=1');
+  await page.getByLabel('Hörlurskorrigering').check(); // med Liberty 4 Pro anslutna → de kopplas
+  const hp = page.locator('#corr');
+  await expect(hp).toBeChecked();
+  await page.evaluate(() => window.__sim.simOutput('8:VW Bluetooth', 'VW Bluetooth'));
+  await expect(hp).not.toBeChecked();
+  await expect(page.locator('#confirm')).toContainText('stängdes av');
+  await page.evaluate(() => window.__sim.simOutput('speaker', 'Telefonens högtalare', 'högtalare'));
+  await expect(hp).not.toBeChecked();
+  await page.evaluate(() => window.__sim.simOutput('8:Soundcore Liberty 4 Pro', 'Soundcore Liberty 4 Pro'));
+  await expect(hp).toBeChecked();
+  await expect(page.locator('#confirm')).toContainText('slogs på');
+  // Inställningarna visar kopplingen; ✕ glömmer den, och utan automatik händer inget
+  await openSettings(page);
+  await expect(page.getByTestId('autohp-devs')).toContainText('Soundcore Liberty 4 Pro');
+  await expect(page.getByTestId('autohp-now')).toContainText('på');
+  await page.getByLabel('Automatiskt efter hörlurar').uncheck();
+  await page.locator('dialog.settingssheet').getByRole('button', { name: 'Stäng' }).click();
+  await page.evaluate(() => window.__sim.simOutput('8:VW Bluetooth', 'VW Bluetooth'));
+  await expect(hp).toBeChecked();
+});
+
+test('automatisk hörlurskorrigering: stängd med hörlurarna på förblir av för dem', async ({ page }) => {
+  await page.goto('/?sim=1');
+  await page.getByLabel('Hörlurskorrigering').check();
+  await page.getByLabel('Hörlurskorrigering').uncheck(); // av med lurarna anslutna
+  await page.evaluate(() => window.__sim.simOutput('speaker', 'Telefonens högtalare', 'högtalare'));
+  await page.evaluate(() => window.__sim.simOutput('8:Soundcore Liberty 4 Pro', 'Soundcore Liberty 4 Pro'));
+  await expect(page.locator('#corr')).not.toBeChecked();
+  await openSettings(page);
+  await expect(page.getByTestId('autohp-devs')).toContainText('alltid av');
+  await page.getByRole('button', { name: 'Glöm Soundcore Liberty 4 Pro' }).click();
+  await expect(page.getByTestId('autohp-devs')).toHaveCount(0);
 });

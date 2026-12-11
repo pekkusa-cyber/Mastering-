@@ -24,7 +24,7 @@ function simulator() {
     agc: { on: false, target: -14, gain: 0, closedLoop: 'true', postVolume: true, probing: false },
     analyzer: { running: false, error: '' },
     analysis: { running: false, seconds: 0 },
-    bypass: false, volComp: true, volOffset: -12, correction: { on: false, name: '', preamp: 0 },
+    bypass: false, volComp: true, volOffset: -12, correction: { on: false, name: '', preamp: 0, id: '', auto: true, devices: [], note: '' },
     output: { key: '8:Soundcore Liberty 4 Pro', name: 'Soundcore Liberty 4 Pro', kind: 'bluetooth' }, profileApplied: '', profiles: [],
   };
   let wavelet = q.get('wavelet') === '1';
@@ -35,6 +35,8 @@ function simulator() {
   const centers = [24.5, 77.5, 122.5, 173.2, 223.6, 280.6, 355, 447.2, 561.2, 709.9, 894.4, 1118, 1414, 1789, 2236, 2806, 3550, 4472, 5612, 7099, 8944, 11180, 14140, 17890];
   const fakeBands = (t = 0) => centers.map((f, i) => -18 - 3 * Math.log2(f / 1000) + Math.sin(t / 300 + i) * 1.5 + (f > 2500 && f < 6300 ? 3 : 0));
   let monitor = 0, analysisStart = 0;
+  const hpDevices = {}; let lastCorr = null;
+  const hpList = () => Object.entries(hpDevices).map(([key, d]) => ({ key, name: d.devName || key, hp: d.name || '', on: !d.off }));
   window.__simParams = null;
   const sessionList = () => {
     const out = [];
@@ -66,11 +68,30 @@ function simulator() {
       return { total, ok: wavelet ? 0 : total, noControl: wavelet ? total : 0, errors: 0, running: s.running };
     },
     async setBypass({ on }) { s.bypass = !!on; if (!on) s.running = true; return refresh(); },
-    async setCorrection({ on, correction }) { s.correction = { on: !!on, name: correction?.name || s.correction.name, preamp: correction?.preamp ?? s.correction.preamp }; window.__simCorrection = correction; if (on) s.running = true; return { ...refresh(), total: 1, ok: 1, noControl: 0, errors: 0, running: true }; },
+    async setCorrection({ on, correction }) {
+      const c = s.correction;
+      Object.assign(c, { on: !!on, name: correction?.name || c.name, preamp: correction?.preamp ?? c.preamp, id: correction?.id ?? c.id, note: '' });
+      if (correction) lastCorr = { ...correction };
+      // Samma som motorn (LiveDspEngine.setCorrection): med automatik kopplas utgången som är ansluten nu
+      if (c.auto && s.output?.key) hpDevices[s.output.key] = on ? { ...lastCorr, devName: s.output.name } : { off: true, devName: s.output.name };
+      c.devices = hpList();
+      window.__simCorrection = correction; if (on) s.running = true; return { ...refresh(), total: 1, ok: 1, noControl: 0, errors: 0, running: true };
+    },
+    async setAutoHp({ on }) { s.correction.auto = !!on; s.correction.note = ''; return refresh(); },
+    async forgetHpDevice({ key }) { delete hpDevices[key]; s.correction.devices = hpList(); return refresh(); },
     async setVolComp({ on }) { s.volComp = !!on; return refresh(); },
     async setProfiles({ profiles }) { window.__simProfiles = profiles; s.profiles = Object.keys(profiles); return refresh(); },
     /** Testhjälp: låtsas att en annan utgång ansluts. */
-    simOutput(key, name) { s.output = { key, name, kind: 'bluetooth' }; const p = (window.__simProfiles || {})[key]; s.profileApplied = p ? name : ''; if (p) s.params = p.params; refresh(); },
+    simOutput(key, name, kind = 'bluetooth') {
+      s.output = { key, name, kind }; const p = (window.__simProfiles || {})[key]; s.profileApplied = p ? name : ''; if (p) s.params = p.params;
+      else if (s.correction.auto) { // samma regler som HpAuto.kt
+        const c = s.correction, was = c.on, d = hpDecide(key, name, kind, hpDevices, lastCorr);
+        if (d.on) { Object.assign(c, { on: true, name: d.c.name, preamp: d.c.preamp ?? 0, id: d.c.id || c.id }); lastCorr = { ...d.c }; if (d.reason === 'namn') hpDevices[key] = { ...d.c, devName: name }; c.note = was ? '' : `Hörlurskorrigeringen slogs på: ${name}`; }
+        else { c.on = false; c.note = was ? `Hörlurskorrigeringen stängdes av: ${name} är inte dina hörlurar` : ''; }
+        c.devices = hpList();
+      }
+      refresh();
+    },
     async takeControl() { wavelet = false; s.control = true; refresh(); return { total: 1, ok: 1, noControl: 0, errors: 0, running: s.running }; },
     async setGlobal({ on }) { s.globalWanted = !!on; return refresh(); },
     async copyReport() { const text = 'Masterlab felsökningsrapport (simulator)\n' + JSON.stringify(s, null, 2); window.__copied = text; return { text }; },
@@ -130,3 +151,24 @@ function simulator() {
 
 export const LiveDsp = isNative ? registerPlugin('LiveDsp') : isSim ? simulator() : null;
 if (isSim) window.__sim = LiveDsp;
+
+// ---- Automatisk hörlurskorrigering: samma regler som HpAuto.kt (testas i tests/unit/hpauto.test.js) ----
+const HP_SKIP = new Set(['the', 'and', 'with', 'headphones', 'headset', 'earbuds', 'wireless', 'true', 'tws', 'bt', 'le']);
+export const hpTokens = (s) => new Set(String(s || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((t) => t && (t.length >= 2 || /^\d+$/.test(t)) && !HP_SKIP.has(t)));
+export function hpNameMatches(device, hp) {
+  const a = hpTokens(device), b = hpTokens(hp);
+  if (!a.size || !b.size) return false;
+  const [sh, lo] = a.size <= b.size ? [a, b] : [b, a];
+  const all = [...sh].every((t) => lo.has(t));
+  return all && (sh.size >= 2 || sh.size === lo.size);
+}
+export function hpDecide(key, name, kind, bound, current) {
+  const own = bound[key];
+  if (own) return own.off ? { on: false, reason: 'avstängd' } : { on: true, c: own, reason: 'kopplad' };
+  if (kind !== 'högtalare') {
+    for (const c of Object.values(bound)) if (!c.off && hpNameMatches(name, c.name)) return { on: true, c, reason: 'namn' };
+    if (current && hpNameMatches(name, current.name)) return { on: true, c: current, reason: 'namn' };
+  }
+  return { on: false, reason: kind === 'högtalare' ? 'högtalare' : 'andra' };
+}
+

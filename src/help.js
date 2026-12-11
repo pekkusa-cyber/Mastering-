@@ -19,7 +19,7 @@ export const HELP = {
       (eller <b>⤡</b>) för vanlig vy. Läget följer med när du byter block och slutar när du byter vy.</p>
       <h3>Rubriken</h3>
       <ul>
-        <li><b>🎧</b> – hörlurskorrigeringen (neutrala lurar). Grön = på, grå = av. Fungerar helt för sig.</li>
+        <li><b>🎧</b> – hörlurskorrigeringen (neutrala lurar). Grön = på, grå = av. Fungerar helt för sig. Den följer hörlurarna av sig själv (⚙ → Automatiskt efter hörlurar): kopplar du bort lurarna – bilen, högtalaren – stängs den av, och den slås på igen när lurarna kommer tillbaka.</li>
         <li><b>🎚️</b> – Masterlab: allt annat (mastring, jämn volym, konstant nivå). Grön = på, grå = av.</li>
         <li><b>☰</b> menyn: byt mellan Live, Analys, Fil och Mer. <b>⚙</b> inställningar, <b>ⓘ</b> den här hjälpen.</li>
         <li><b>Bakåt</b> (Androids bakåtknapp eller -gest) stänger först det som ligger överst – ett ark, menyn, ett uppdraget ark, ett läge i Låt –

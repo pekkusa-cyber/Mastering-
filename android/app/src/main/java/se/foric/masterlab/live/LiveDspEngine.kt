@@ -98,6 +98,13 @@ object LiveDspEngine {
     // ---- Hörlurskorrigering, volymoberoende kompression och profiler per ljudutgång ----
     var correction: PostEq.Correction? = null; private set
     var correctionOn = false; private set
+    /** Vilka hörlurar (id i appen) korrigeringen är, så att appen visar rätt namn när motorn bytt själv. */
+    var correctionId = ""; private set
+    /** Automatisk hörlurskorrigering: på med de kopplade hörlurarna, av på allt annat (bil, högtalare …). */
+    var autoHp = true; private set
+    /** Kopplade utgångar: nyckel → { gains, preamp, name, id, devName } eller { off: true } (du stängde av med dem anslutna). */
+    private var hpDevices = JSONObject()
+    var hpNote = ""; private set
     var volComp = true; private set
     /** Volymens dB (≤ 0) som trösklarna flyttas med när volymoberoende kompression är på. */
     var volOffset = 0f; private set
@@ -128,6 +135,9 @@ object LiveDspEngine {
         params = try { LiveParams.fromJson(JSONObject(p.getString("params", "{}") ?: "{}")) } catch (_: Throwable) { LiveParams.neutral() }
         correctionOn = p.getBoolean("corrOn", false)
         correction = try { parseCorrection(JSONObject(p.getString("corr", "{}") ?: "{}")) } catch (_: Throwable) { null }
+        correctionId = p.getString("corrId", "") ?: ""
+        autoHp = p.getBoolean("autoHp", true)
+        hpDevices = try { JSONObject(p.getString("hpDevices", "{}") ?: "{}") } catch (_: Throwable) { JSONObject() }
         volComp = p.getBoolean("volComp", true)
         bypass = p.getBoolean("bypass", false)
         profiles = try { JSONObject(p.getString("profiles", "{}") ?: "{}") } catch (_: Throwable) { JSONObject() }
@@ -139,7 +149,8 @@ object LiveDspEngine {
         prefs?.edit()?.putBoolean("on", on)?.putBoolean("global", globalWanted)?.putBoolean("running", running)
             ?.putString("params", params.toJson().toString())
             ?.putBoolean("corrOn", correctionOn)?.putString("corr", correction?.let { correctionJson(it) }?.toString() ?: "{}")
-            ?.putBoolean("volComp", volComp)?.putBoolean("bypass", bypass)?.putString("profiles", profiles.toString())?.apply()
+            ?.putBoolean("volComp", volComp)?.putBoolean("bypass", bypass)?.putString("profiles", profiles.toString())
+            ?.putString("corrId", correctionId)?.putBoolean("autoHp", autoHp)?.putString("hpDevices", hpDevices.toString())?.apply()
     }
 
     fun parseCorrection(o: JSONObject): PostEq.Correction? {
@@ -148,13 +159,34 @@ object LiveDspEngine {
         return PostEq.Correction(g, o.optDouble("preamp", 0.0).toFloat().coerceIn(-20f, 6f), o.optString("name", ""))
     }
 
+    /** Automatiken på/av. */
+    fun setAutoHp(on: Boolean): JSONObject { autoHp = on; hpNote = ""; save(); changed(); return JSONObject().put("autoHp", autoHp) }
+
+    /** Glöm en kopplad utgång. */
+    fun forgetHpDevice(key: String) { hpDevices.remove(key); save(); changed() }
+
+    /** Kopplade utgångar för appen: [{ key, name, hp, on }]. */
+    private fun hpDeviceList(): JSONArray = JSONArray().apply {
+        for (k in hpDevices.keys().asSequence().toList()) {
+            val d = hpDevices.optJSONObject(k) ?: continue
+            put(JSONObject().put("key", k).put("name", d.optString("devName", k.substringAfter(':'))).put("hp", d.optString("name")).put("on", !d.optBoolean("off", false)))
+        }
+    }
+
     private fun correctionJson(c: PostEq.Correction) = JSONObject().put("gains", JSONArray(c.gains.map { it.toDouble() }))
         .put("preamp", c.preamp.toDouble()).put("name", c.name)
 
-    /** { on, gains[31], preamp, name } */
-    fun setCorrection(on: Boolean, c: PostEq.Correction?): JSONObject {
+    /** { on, gains[31], preamp, name } – du slog på/av: med automatik kopplas (eller kopplas bort) utgången som är ansluten nu. */
+    fun setCorrection(on: Boolean, c: PostEq.Correction?, id: String? = null): JSONObject {
         correctionOn = on
         if (c != null) correction = c
+        if (id != null) correctionId = id
+        val o = output
+        if (autoHp && o != null) {
+            if (on) correction?.let { hpDevices.put(o.key, correctionJson(it).put("id", correctionId).put("devName", o.name)) }
+            else hpDevices.put(o.key, JSONObject().put("off", true).put("devName", o.name))
+            hpNote = ""
+        }
         save()
         val r = refreshEffects()
         changed()
@@ -185,11 +217,33 @@ object LiveDspEngine {
                 prof.optJSONObject("params")?.let { params = LiveParams.fromJson(it) }
                 prof.optJSONObject("correction")?.let { c -> correctionOn = c.optBoolean("on", false); parseCorrection(c)?.let { correction = it } }
                 lastProfile = o.name
+                hpNote = ""
                 save()
-            } else lastProfile = ""
+            } else {
+                lastProfile = ""
+                if (autoHp) applyAutoHp(o)
+            }
             refreshEffects()
         }
         changed()
+    }
+
+    /** Automatiken: kopplade hörlurar → på med deras kurva, annars av. */
+    private fun applyAutoHp(o: AudioOut.Output) {
+        val current = correction?.let { correctionJson(it).put("id", correctionId) }
+        val d = HpAuto.decide(o.key, o.name, o.kind, hpDevices, current)
+        val was = correctionOn
+        if (d.on && d.correction != null) {
+            parseCorrection(d.correction)?.let { correction = it }
+            correctionId = d.correction.optString("id", correctionId)
+            correctionOn = true
+            if (d.reason == "namn") hpDevices.put(o.key, JSONObject(d.correction.toString()).put("devName", o.name))
+            hpNote = if (!was) "Hörlurskorrigeringen slogs på: ${o.name}" else ""
+        } else {
+            correctionOn = false
+            hpNote = if (was) "Hörlurskorrigeringen stängdes av: ${o.name} är inte dina hörlurar" else ""
+        }
+        save()
     }
 
     fun addListener(l: () -> Unit) { listeners += l }
@@ -507,7 +561,8 @@ object LiveDspEngine {
             put("agc", AgcController.status())
             put("control", sessions.values.filter { it.effect != null }.all { it.control })
             put("report", lastReport)
-            put("correction", JSONObject().put("on", correctionOn).put("name", correction?.name ?: "").put("preamp", (correction?.preamp ?: 0f).toDouble()))
+            put("correction", JSONObject().put("on", correctionOn).put("name", correction?.name ?: "").put("preamp", (correction?.preamp ?: 0f).toDouble())
+                .put("id", correctionId).put("auto", autoHp).put("devices", hpDeviceList()).put("note", hpNote))
             put("volComp", volComp)
             put("bypass", bypass)
             put("volOffset", volOffset.toDouble())

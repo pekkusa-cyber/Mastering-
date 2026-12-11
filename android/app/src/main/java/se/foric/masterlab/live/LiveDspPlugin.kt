@@ -122,7 +122,21 @@ class LiveDspPlugin : Plugin() {
         val c = call.getObject("correction")?.let { LiveDspEngine.parseCorrection(it) }
         val on = call.getBoolean("on", false) == true
         if (on && !LiveDspEngine.running) LiveDspService.start(context)
-        call.resolve(JSObject.fromJSONObject(LiveDspEngine.setCorrection(on, c)))
+        call.resolve(JSObject.fromJSONObject(LiveDspEngine.setCorrection(on, c, call.getObject("correction")?.optString("id", null))))
+    }
+
+    /** Automatisk hörlurskorrigering: { on }. */
+    @PluginMethod
+    fun setAutoHp(call: PluginCall) {
+        LiveDspEngine.setAutoHp(call.getBoolean("on", true) == true)
+        call.resolve(statusObj())
+    }
+
+    /** Glöm en kopplad utgång: { key }. */
+    @PluginMethod
+    fun forgetHpDevice(call: PluginCall) {
+        LiveDspEngine.forgetHpDevice(call.getString("key") ?: "")
+        call.resolve(statusObj())
     }
 
     @PluginMethod
