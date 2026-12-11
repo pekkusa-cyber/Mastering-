@@ -1277,3 +1277,5 @@ dialog.songsheet .sh-foot { display: flex; flex-wrap: wrap; justify-content: spa
 #l-menu .songtx { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; text-align: left; line-height: 1.2; }
 #l-menu .songsub { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
 dialog.songsheet .sh-now.three { grid-template-columns: repeat(3, 1fr); }
+/* Telefon: Punch/Glue-knapparna och Precis filtertyp ryms även på 360 px */
+@media (max-width: 380px) { .srow.qglue .seg button { font-size: 12px; letter-spacing: -.2px; padding: 8px 0; } #app.slim #spanel .feqon .feqtype .picker { font-size: 11.5px; padding: 0 6px; } #app.slim #spanel .feqon { gap: 4px; flex-wrap: wrap; } #app.slim #spanel .feqon .feqtype { flex: 1 1 120px; } #app.slim #spanel .feqon .switch { font-size: 11.5px; } }
