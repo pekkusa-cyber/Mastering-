@@ -1240,7 +1240,7 @@ dialog.songsheet .sh-foot { display: flex; flex-wrap: wrap; justify-content: spa
 .bslot .plock, .bslot .sexp { position: static !important; transform: none; width: 32px; height: 32px; padding: 0; border-radius: 50%; display: grid; place-items: center; font-size: 14px; line-height: 1; top: auto; left: auto; right: auto; }
 .bslot .sexp { border: 1px solid var(--glass-line); background: var(--glass); color: var(--accent); font-size: 16px; }
 .bslot .sexp[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
-.bslot .sexp[hidden] { display: grid; visibility: hidden; }
+.bslot .sexp[hidden] { display: none; }
 #app.peek .bslot .sexp { display: none; }
 .brow { gap: 4px; }
 .bslot .plock, .bslot .sexp { width: 28px !important; height: 28px !important; font-size: 13px; }
@@ -1271,3 +1271,9 @@ dialog.songsheet .sh-foot { display: flex; flex-wrap: wrap; justify-content: spa
 #app.slim #spanel .feqon .switch { font-size: 12.5px; }
 @media (max-width: 340px) { .brow .blk b { font-size: 8.5px !important; letter-spacing: -.3px; } .bslot .plock, .bslot .sexp { width: 26px !important; height: 26px !important; } }
 @media (min-width: 341px) and (max-width: 395px) { .brow .blk b { font-size: 8.5px !important; letter-spacing: -.3px; } .brow { gap: 3px; } .bslot .plock, .bslot .sexp { width: 26px !important; height: 26px !important; } }
+
+/* Live i smal rubrik: presetknappen är menyn (livePill/liveSheet i live.js), Före/Efter där ⋯ stod */
+#app.slim #subbar { display: none; }
+#l-menu .songtx { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; text-align: left; line-height: 1.2; }
+#l-menu .songsub { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+dialog.songsheet .sh-now.three { grid-template-columns: repeat(3, 1fr); }

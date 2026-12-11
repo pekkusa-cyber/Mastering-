@@ -226,12 +226,70 @@ function statusLine() {
   return `<span id="lstat"><b data-testid="mode">${mode}</b> · <span data-testid="motor">${motor}</span></span>${infoBtn('mains', 'Om huvudbrytarna')}`;
 }
 
-/** Smal rad: preset, Före/Efter, Ångra, Hantera. */
-function subbar() {
+/** Före/Efter. I smal rubrik står den i rubrikraden i stället för ⋯ (main.js header()), annars i subbar(). */
+export function liveAb() {
+  const s = ui.status || {};
+  return `<button class="abmini ${s.on ? 'on' : ''}" id="onoff" aria-pressed="${!!s.on}" aria-label="Mastrad på/av" ${s.bypass ? 'disabled' : ''}><span class="o">Före</span><span class="m">Efter</span></button>`;
+}
+/** Live-knappen i smal rubrik: presetens namn och under det motor och hörlurar. Öppnar Live-menyn (liveSheet). */
+const liveName = () => `${esc(currentPreset()?.name || '(egen)')}${isDirty() ? ' ●' : ''}`;
+const liveSub = () => { const s = ui.status || {}; return `${s.bypass ? '⚡ Motor av' : s.on ? '⚡ Mastrar' : '⚡ Före (orört)'} · 🎧 ${s.correction?.on ? esc(headphoneName()) : 'av'}`; };
+export function livePill() {
+  const p = currentPreset();
+  return `<button class="pp" id="l-menu" aria-label="Live-menyn">${PRESET_ICONS[p?.id] || (p ? '⭐' : '🎛️')}<span class="songtx"><b class="pv trunc" data-testid="livename">${liveName()}</b><small class="songsub" data-testid="livesub">${liveSub()}</small></span>▾</button>`;
+}
+/** Håller Live-knappen och Före/Efter i rubriken aktuella utan att rita om sidan. */
+function syncLiveHead(root) {
+  const n = root.querySelector('[data-testid=livename]'); if (n) n.innerHTML = liveName();
+  const t = root.querySelector('[data-testid=livesub]'); if (t) t.innerHTML = liveSub();
+  const o = root.querySelector('header #onoff'), s = ui.status || {};
+  if (o) { o.classList.toggle('on', !!s.on); o.setAttribute('aria-pressed', String(!!s.on)); o.disabled = !!s.bypass; }
+}
+/** Live-menyn: allt på ett ställe – Nu (Preset, Hörlurar, Motor), Gör, Gå till och Mer. Trycker de riktiga (dolda) knapparna. */
+function liveSheet() {
   const p = currentPreset(), s = ui.status || {};
+  const usable = (sel) => { const b = document.querySelector(sel); return !!b && !b.disabled; };
+  const mini = (attrs, ic, t, cls = '') => `<button class="tile mini ${cls}" ${attrs}><span class="ti" aria-hidden="true">${ic}</span><b>${t}</b></button>`;
+  const chip = (k, on, ico, label, val) => `<button type="button" class="chip${on ? ' on' : ''}" data-lchip="${k}"><small>${ico} ${label}</small><b>${val}</b></button>`;
+  const views = [['live', '◉', 'Live'], ['analys', '▤', 'Analys'], ['fil', '♫', 'Fil'], ['mer', '⋯', 'Mer']]
+    .map(([id, ic, t]) => `<button class="${id === 'live' ? 'on' : ''}" data-real="#vmenu [data-view=${id}]">${ic} ${t}</button>`).join('');
+  const foot = [
+    '<button data-real="#settings">⚙ Inställningar</button>',
+    '<button data-real=".hbtns [data-help=live]">ⓘ Hjälp</button>',
+    '<button data-real="#vmenu [data-help=guide]">▣ Guide</button>',
+    document.querySelector('#vmenu [data-act=autoh]') ? '<button data-real="#vmenu [data-act=autoh]">↕ Auto-höjd</button>' : '',
+    `<button data-real="#vmenu [data-act=slim]">${ui.slim ? '☑' : '☐'} Smal rubrik</button>`,
+  ].join('');
+  const d = sheet(`<div class="sh-h">Nu</div><div class="sh-now three" data-testid="lnow">
+      ${chip('preset', !!p, '🎛', 'Preset', `${esc(p?.name || '(egen)')}${isDirty() ? ' · ändrad' : ''}`)}
+      ${chip('hp', !!s.correction?.on, '🎧', 'Hörlurar', `${esc(headphoneName())}${s.correction?.on ? '' : ' · av'}`)}
+      ${chip('motor', !s.bypass, '⚡', 'Motor', s.bypass ? 'Av' : 'På')}</div>
+    <div class="sh-h">Gör</div>
+    <div class="tiles four">
+      ${mini('data-real="#preset"', '🎛', 'Byt preset', 'hot')}${mini(`data-real="#undo" ${usable('#undo') ? '' : 'disabled'}`, '↶', 'Ångra')}${mini('data-real="#p-menu"', '☰', 'Hantera presets')}${mini('data-act="tofile"', '→', 'Skicka till Fil')}
+    </div>
+    <div class="sh-h">Gå till</div>
+    <div class="sh-views">${views}</div>
+    <div class="sh-foot">${foot}</div>`, { cls: 'songsheet livesheet' });
+  d.querySelectorAll('[data-real]').forEach((b) => { b.onclick = () => { d.close(); document.querySelector(b.dataset.real)?.click(); }; });
+  d.querySelectorAll('[data-lchip]').forEach((b) => {
+    b.onclick = () => {
+      d.close();
+      const k = b.dataset.lchip;
+      if (k === 'preset') document.querySelector('#preset')?.click();
+      else if (k === 'hp') pickHeadphones();
+      else document.querySelector('#masterlab')?.click();
+    };
+  });
+  d.querySelector('[data-act=tofile]').onclick = () => { ui.fromLive = effective(); d.close(); if (app.goView) app.goView('fil'); else { ui.view = 'fil'; app.render(); } };
+}
+
+/** Smal rad: preset, Före/Efter, Ångra, Hantera. I smal rubrik är raden dold (allt nås från Live-menyn). */
+function subbar() {
+  const p = currentPreset();
   return `<div class="subbar" id="subbar">
     <button class="pp" id="preset" aria-label="Preset" aria-haspopup="listbox"><span class="ico">${PRESET_ICONS[p?.id] || (p ? '⭐' : '🎛️')}</span><b class="pv">${esc(p?.name || '(egen)')}</b><small id="dirty" title="Ändrad från presetten" aria-label="ändrad" ${isDirty() ? '' : 'hidden'}>●</small>▾</button>
-    <button class="abmini ${s.on ? 'on' : ''}" id="onoff" aria-pressed="${!!s.on}" aria-label="Mastrad på/av" ${s.bypass ? 'disabled' : ''}><span class="o">Före</span><span class="m">Efter</span></button>
+    ${ui.slim ? '' : liveAb()}
     <button class="rb sm" id="undo" aria-label="↶ Ångra" ${ui.undo?.length ? '' : 'disabled'}>↶</button>
     <button class="rb sm" id="p-menu" aria-label="Hantera presets">⋯</button>
   </div>`;
@@ -492,6 +550,7 @@ export function renderViz(root) {
     } else { st.innerHTML = topPart(); bindTop(root); }
   }
   root.querySelectorAll('.blk[data-block]').forEach((el) => { const d = el.querySelector('.dot'); if (d) d.classList.toggle('no', !blockOn(el.dataset.block)); });
+  if (ui.view === 'live') syncLiveHead(root);
   renderSettings();
 }
 export const renderScreen = renderViz;
@@ -865,6 +924,8 @@ function bindSubbar(root) {
   if (u) u.onclick = () => undo();
   const m = root.querySelector('#p-menu');
   if (m) m.onclick = presetMenu;
+  const lm = root.querySelector('#l-menu');
+  if (lm) lm.onclick = liveSheet;
 }
 
 export function bindStatus(root) {

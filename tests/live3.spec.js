@@ -330,3 +330,29 @@ test('solo på ett EQ 2-band: en liten ändring av frekvensen hörs (mjuk solo, 
   await setRange(page.locator('#p-peq-2-freq'), 1080); // bara ~7 % – långt under ett tersband
   await expect.poll(curve).not.toBe(before);
 });
+
+test('Live i smal rubrik: presetknappen är menyn med allt, Före/Efter där ⋯ stod, rubrik och flikar på en rad', async ({ page }) => {
+  await page.setViewportSize({ width: 411, height: 890 });
+  await page.goto('/?sim=1&slim=1');
+  await expect(page.locator('#tools')).toBeHidden();
+  await expect(page.locator('header #onoff')).toBeVisible();
+  await expect(page.getByTestId('livesub')).toContainText('⚡');
+  const before = await page.locator('header #onoff').getAttribute('aria-pressed');
+  await page.locator('header #onoff').click(); // Före/Efter fungerar från rubriken
+  await expect(page.locator('header #onoff')).not.toHaveAttribute('aria-pressed', before);
+  await page.locator('#l-menu').click();
+  const sh = page.locator('dialog.livesheet');
+  await expect(sh.getByTestId('lnow')).toContainText('Preset');
+  await sh.locator('[data-lchip="preset"]').click();
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.locator('#l-menu').click();
+  await sh.locator('[data-real="#p-menu"]').click();
+  await expect(page.locator('dialog[open]')).toContainText('Presets');
+  await page.keyboard.press('Escape');
+  await block(page, 'comp');
+  await expect(page.locator('#spanel .phead.pc .ptabs')).toBeVisible();
+  await page.locator('#l-menu').click();
+  await sh.locator('[data-real="#vmenu [data-view=fil]"]').click();
+  await expect(page.locator('#f-song')).toBeVisible();
+});

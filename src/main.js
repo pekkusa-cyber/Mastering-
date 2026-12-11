@@ -7,7 +7,7 @@ import { esc, showInfo, sheet } from './ui.js';
 import * as updater from './updater.js';
 import { load, save } from './store.js';
 import { loadRefs } from './refs.js';
-import { liveView, bindLive, initLive, changed, bindStatus, renderViz, renderSettings, openSettings, syncProfileFromStatus, renderScreen, wantsSpectrum, onSpectrumWanted, headerToggles, refreshStatus, pickHeadphones, headphoneName } from './views/live.js';
+import { liveView, bindLive, initLive, changed, bindStatus, renderViz, renderSettings, openSettings, syncProfileFromStatus, renderScreen, wantsSpectrum, onSpectrumWanted, headerToggles, refreshStatus, pickHeadphones, headphoneName, livePill, liveAb } from './views/live.js';
 import { analysView, bindAnalys, renderSpectrum, setMonitor } from './views/analys.js';
 import { filView, bindFil, renderFilePart, stopFilePlayback, songPill, abBtn } from './views/fil.js';
 import { merView, bindMer, refreshPerms, debugCard, bindDebug } from './views/mer.js';
@@ -22,9 +22,10 @@ const VIEWS = [
 
 function header() {
   const v = VIEWS.find((x) => x.id === ui.view), filSlim = ui.view === 'fil' && ui.slim; // Fil i smal rubrik: låtmenyn ersätter ⋯, A/B står där ⋯ stod
+  const liveSlim = ui.view === 'live' && ui.slim && !!LiveDsp; // Live likadant: presetknappen är menyn, Före/Efter där ⋯ stod
   return `<header class="top">
-    ${ui.view === 'fil' && ui.slim ? `<h1 class="sr">Fil</h1><span class="songhd">${songPill()}</span>` : `<h1>${ui.view === 'live' ? 'Masterlab' : esc(v.label)}</h1>`}
-    <span class="hbtns">${headerToggles()}${filSlim ? abBtn() : ''}<button class="info${filSlim ? ' fhide' : ''}" id="tools" aria-label="Fler" aria-haspopup="menu" aria-expanded="false">⋯</button>${LiveDsp ? '<button class="info" id="settings" aria-label="Inställningar">⚙</button>' : ''}<button class="info" id="menu" aria-label="Meny" aria-haspopup="menu" aria-expanded="false">☰</button><button class="info" data-help="${ui.view}" aria-label="Hjälp">ⓘ</button></span>${nav()}
+    ${filSlim ? `<h1 class="sr">Fil</h1><span class="songhd">${songPill()}</span>` : liveSlim ? `<h1 class="sr">Masterlab</h1><span class="songhd">${livePill()}</span>` : `<h1>${ui.view === 'live' ? 'Masterlab' : esc(v.label)}</h1>`}
+    <span class="hbtns">${headerToggles()}${filSlim ? abBtn() : liveSlim ? liveAb() : ''}<button class="info${filSlim || liveSlim ? ' fhide' : ''}" id="tools" aria-label="Fler" aria-haspopup="menu" aria-expanded="false">⋯</button>${LiveDsp ? '<button class="info" id="settings" aria-label="Inställningar">⚙</button>' : ''}<button class="info" id="menu" aria-label="Meny" aria-haspopup="menu" aria-expanded="false">☰</button><button class="info" data-help="${ui.view}" aria-label="Hjälp">ⓘ</button></span>${nav()}
   </header>`;
 }
 
